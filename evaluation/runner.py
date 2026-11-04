@@ -204,7 +204,8 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
             "rules_sha256": hashlib.sha256(RULES.read_bytes()).hexdigest(),
             "sources_lock_sha256": hashlib.sha256((root / "evaluation/golden/sources.lock.json").read_bytes()).hexdigest(),
-            "locations_sha256": hashlib.sha256((root / "evaluation/golden/locations.v1.json").read_bytes()).hexdigest(),
+            "locations_sha256": hashlib.sha256((root / "evaluation/golden/locations.v1.json").read_bytes()).hexdigest()
+            if (root / "evaluation/golden/locations.v1.json").is_file() else None,
             "scanner_image": IMAGE, "scanner_image_digest": image_digest, "python_version": platform.python_version(),
             "model": os.getenv("OPENAI_MODEL"), "source_commit": os.getenv("GITHUB_SHA"),
             "cost_scope": "LLM_ONLY", "tool_cost_usd": None, "latency_ms": round((time.perf_counter() - started) * 1000, 3)}
