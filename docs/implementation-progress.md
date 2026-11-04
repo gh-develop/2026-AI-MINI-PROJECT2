@@ -322,3 +322,5 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 - `scripts/evaluate.ps1`
 - `scripts/run_evaluation.py`
 - `scripts/smoke_api.py`
+
+평가 화면에 보관 보고서의 측정 구성(A)을 명시하여 현재 선택한 분석 구성이나 B/C의 실제 모델 평가와 혼동하지 않게 했다.

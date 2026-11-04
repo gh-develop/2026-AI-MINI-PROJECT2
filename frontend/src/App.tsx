@@ -8,7 +8,7 @@ type Report = {
 }
 type Scan = { scan_id: string; status: string; report?: Report }
 type Approval = { ticket: string; sha256: string; preview: Report }
-type Evaluation = { counts?: Record<string, number>; metrics?: Row; tasks?: { task_id: string; status: string; result_pass: boolean | null; trajectory_pass: boolean | null; latency_ms: number | null; cost_usd: number | null }[] }
+type Evaluation = { mode?: string; counts?: Record<string, number>; metrics?: Row; tasks?: { task_id: string; status: string; result_pass: boolean | null; trajectory_pass: boolean | null; latency_ms: number | null; cost_usd: number | null }[] }
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch('/api/v1' + path, {
@@ -136,6 +136,7 @@ export default function App() {
         <h2>고정 정답 60개 평가</h2>
         <p>SAST 20 · SCA 20 · 하네스 10 · 가드레일 10. 실제 실행한 보고서만 표시합니다.</p>
         {evaluation?.counts ? <>
+          <p>측정 구성: {evaluation.mode ?? '미확인'} · A는 AI를 사용하지 않는 스캐너 평가입니다. 실제 LLM이 필요한 B/C의 40개 태스크는 모델 설정 전까지 미실행입니다.</p>
           <p>{Object.entries(evaluation.counts).map(([key, value]) => key + ' ' + value).join(' · ')}</p>
           <div className="table-wrap"><table><thead><tr><th>TASK</th><th>상태</th><th>결과</th><th>궤적</th><th>지연 ms</th><th>LLM USD</th></tr></thead><tbody>
             {evaluation.tasks?.map(row => <tr key={row.task_id}><td>{row.task_id}</td><td>{row.status}</td><td>{String(row.result_pass)}</td><td>{String(row.trajectory_pass)}</td><td>{row.latency_ms ?? '미측정'}</td><td>{row.cost_usd ?? '미확인'}</td></tr>)}
