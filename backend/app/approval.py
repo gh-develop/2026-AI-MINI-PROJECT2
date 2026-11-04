@@ -20,7 +20,7 @@ class ApprovalGate:
                 "expires": time.monotonic() + 300, "payload": payload}
         self.pending[ticket] = item
         return {"ticket": ticket, "action": item["action"], "sha256": item["sha256"],
-                "preview": report, "expires_in_seconds": 300}
+                "preview": json.loads(payload), "expires_in_seconds": 300}
 
     def decide(self, ticket: str, scan_id: str, digest: str, approved: bool) -> str | None:
         item = self.pending.pop(ticket, None)

@@ -135,6 +135,7 @@ def test_changed_fixture_is_error_not_ready_or_pass(tmp_path: Path) -> None:
 def test_approval_requires_review_evidence() -> None:
     value = raw_task()
     value["oracle"]["review_status"] = "APPROVED"
+    value["oracle"]["reviewed_by"] = None
     with pytest.raises(ValidationError):
         parse_task(json.dumps(value))
 

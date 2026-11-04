@@ -61,6 +61,8 @@ class Runtime:
         raise Stop(reason)
 
     def check(self) -> None:
+        if self.stop_reason != "COMPLETED":
+            raise Stop(self.stop_reason)
         if self.cancel.is_set():
             self.stop("USER_CANCELED")
         if self.clock() - self.started >= self.budget.max_seconds:
@@ -151,5 +153,6 @@ class Runtime:
                 "output_tokens": sum(u["output_tokens"] for u in live),
                 "cost_usd": sum(u["cost_usd"] for u in live) if known and not self.usage_uncertain else None,
                 "usage_kind": "UNCERTAIN" if self.usage_uncertain else "PROVIDER" if live else "NO_PAID_MODEL",
+                "cost_scope": "LLM_ONLY", "tool_cost_usd": None,
                 "latency_ms": round((self.clock() - self.started) * 1000, 3),
                 "stop_reason": self.stop_reason}

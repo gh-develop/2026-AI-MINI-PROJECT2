@@ -184,9 +184,9 @@ def sca(
         if dep["status"] != "RESOLVED":
             continue
         if snapshot is not None:
-            hits = runtime.call("advisory.snapshot", lambda d=dep: snapshot_lookup(d, snapshot))
+            hits = runtime.call("advisory.snapshot", lambda: snapshot_lookup(dep, snapshot))
         else:
-            raw = runtime.retry("osv.query", lambda d=dep: query(d, min(10, runtime.remaining())),
+            raw = runtime.retry("osv.query", lambda: query(dep, min(10, runtime.remaining())),
                                 stage="S05")
             hits = [{"id": v["id"], "evidence": v["id"]} for v in raw.get("vulns", [])]
         for hit in hits:

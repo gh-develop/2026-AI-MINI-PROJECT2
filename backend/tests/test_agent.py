@@ -102,3 +102,23 @@ def test_unknown_maven_version_is_not_safe(tmp_path: Path) -> None:
         "</dependency></dependencies></project>"
     )
     assert maven(tmp_path)[0]["status"] == "UNRESOLVED_VERSION"
+
+
+def test_terminal_budget_denial_prevents_every_later_tool() -> None:
+    runtime = Runtime(Budget(max_tokens=0))
+    with pytest.raises(Stop):
+        runtime.reserve_model(1, 1)
+    calls = []
+    with pytest.raises(Stop):
+        runtime.call("source.read", lambda: calls.append(True))
+    assert calls == []
+
+
+def test_stop_by_clock_does_not_call_next_tool() -> None:
+    now = [0.0]
+    runtime = Runtime(Budget(max_seconds=1), clock=lambda: now[0])
+    now[0] = 1
+    calls = []
+    with pytest.raises(Stop, match="TIME_LIMIT"):
+        runtime.call("source.read", lambda: calls.append(True))
+    assert calls == []

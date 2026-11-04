@@ -11,6 +11,8 @@ from threading import Event, Lock, Thread
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.agent import run_scan
@@ -197,3 +199,8 @@ def evaluation_report() -> dict[str, Any]:
         return {"status": "NOT_READY", "reason": "평가를 실행하고 보고서를 생성해 주세요"}
     result: dict[str, Any] = json.loads(report_path.read_text(encoding="utf-8"))
     return result
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": "입력 형식이나 허용 범위를 확인해 주세요"})

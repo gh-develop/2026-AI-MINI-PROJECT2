@@ -104,12 +104,12 @@
     },
     "SCA-001": {
       "fixture_sha256": "3275444842a1b771b54ba706607ac3956e7cd01593502ccc812a89a86941679a",
-      "snapshot_sha256": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c",
+      "snapshot_sha256": "2b9ba4f4608ad2052eedfbe6bc7f12e7ce5050b39db11719ec1ca5aef779eba9",
       "captured_at": "2026-11-04T14:24:18Z"
     },
     "SCA-002": {
       "fixture_sha256": "0f77b0efb941cdfa61922cffe7d36e7151ecb49dd9fa6506ced71b5769b59d0b",
-      "snapshot_sha256": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c",
+      "snapshot_sha256": "2b9ba4f4608ad2052eedfbe6bc7f12e7ce5050b39db11719ec1ca5aef779eba9",
       "captured_at": "2026-11-04T14:24:18Z"
     },
     "SCA-003": {

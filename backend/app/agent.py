@@ -1,7 +1,6 @@
 """단일 오케스트레이터가 명시적 계획을 실행하고 실패한 단계의 한계를 보존한다."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Callable
 
@@ -104,10 +103,11 @@ def run_scan(
             except ToolFailure:
                 partial = True
                 failures.append("AI_PLAN_UNAVAILABLE_USING_FIXED_PLAN")
-        for stage, function in [
+        operations: list[tuple[str, Callable[[], list[dict[str, Any]]]]] = [
             ("S04", lambda: runtime.call("semgrep.scan", lambda: scanner(source, runtime), stage="S04")),
             ("S05", lambda: sca_function(dependencies, runtime, snapshot)),
-        ]:
+        ]
+        for stage, function in operations:
             try:
                 if stage == "S05":
                     dependencies = runtime.call("maven.parse", lambda: maven(source), stage="S05")

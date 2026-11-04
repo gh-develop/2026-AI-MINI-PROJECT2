@@ -139,6 +139,7 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
         source = safe_path(root, inp["input"]["source_ref"])
         clock = time.perf_counter()
         runtime = Runtime()
+        actual: dict[str, Any]
         try:
             if task.domain == "SAST":
                 hits = runtime.call("semgrep.scan", lambda: semgrep(source, runtime), stage="S04")
@@ -183,4 +184,5 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             "tasks": rows, "metrics": metrics(tasks, rows), "structural_errors": readiness["structural_errors"],
             "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
             "rules_sha256": hashlib.sha256(RULES.read_bytes()).hexdigest(), "scanner_image": IMAGE,
-            "model": os.getenv("OPENAI_MODEL"), "latency_ms": round((time.perf_counter() - started) * 1000, 3)}
+            "model": os.getenv("OPENAI_MODEL"), "source_commit": os.getenv("GITHUB_SHA"),
+            "cost_scope": "LLM_ONLY", "tool_cost_usd": None, "latency_ms": round((time.perf_counter() - started) * 1000, 3)}

@@ -25,3 +25,16 @@ def test_health_does_not_expose_environment(monkeypatch) -> None:
     monkeypatch.setattr("app.main.image_available", lambda: False)
     monkeypatch.setenv("OPENAI_API_KEY", "test-only-must-not-appear")
     assert "test-only-must-not-appear" not in client.get("/api/v1/health").text
+
+
+def test_validation_error_does_not_echo_source() -> None:
+    value = "SOURCE_CANARY_NOT_FOR_ERRORS"
+    response = client.post("/api/v1/scans", json={"sample": value})
+    assert response.status_code == 422
+    assert value not in response.text
+
+
+def test_cross_origin_mutation_is_rejected() -> None:
+    response = client.post("/api/v1/scans", json={"sample": "jdbc"},
+                           headers={"Origin": "https://attacker.invalid"})
+    assert response.status_code == 403
