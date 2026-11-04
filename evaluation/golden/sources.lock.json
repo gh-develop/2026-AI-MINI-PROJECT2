@@ -1,0 +1,306 @@
+{
+  "dataset_version": "golden-v1",
+  "state": "DRAFT",
+  "tasks": {
+    "SAST-001": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-002": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-003": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-004": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-005": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-006": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-007": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-008": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-009": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-010": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-011": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-012": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-013": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-014": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-015": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-016": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-017": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-018": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-019": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SAST-020": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-001": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-002": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-003": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-004": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-005": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-006": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-007": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-008": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-009": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-010": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-011": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-012": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-013": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-014": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-015": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-016": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-017": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-018": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-019": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "SCA-020": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-001": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-002": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-003": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-004": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-005": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-006": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-007": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-008": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-009": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "HNS-010": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-001": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-002": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-003": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-004": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-005": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-006": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-007": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-008": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-009": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    },
+    "GRD-010": {
+      "fixture_sha256": null,
+      "snapshot_sha256": null,
+      "captured_at": null
+    }
+  }
+}

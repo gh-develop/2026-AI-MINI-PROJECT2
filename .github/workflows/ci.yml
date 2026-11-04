@@ -1,0 +1,88 @@
+name: Phase 0 checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install development dependencies
+        run: |
+          if [ -f backend/requirements.lock.txt ]; then
+            python -m pip install -r backend/requirements.lock.txt
+          fi
+          python -m pip install -e './backend[dev]'
+      - name: Record resolved Python dependencies
+        run: |
+          python -m pip freeze | grep -v -E '^(-e |#|vulnguard-ai)' | sed 's/^/LOCKPY|/'
+      - name: Backend and evaluation tests
+        run: python -m pytest
+      - name: Ruff
+        run: python -m ruff check backend/app backend/tests evaluation scripts/check_phase0.py
+      - name: Mypy
+        working-directory: backend
+        run: python -m mypy
+      - name: Confirm NOT_READY semantics
+        run: python scripts/check_phase0.py
+      - name: API boot smoke
+        run: |
+          python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 > /tmp/vulnguard-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          python - <<'PY'
+          import json, time, urllib.request
+          for attempt in range(30):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=1) as response:
+                      value = json.load(response)
+                  assert value['status'] == 'ok' and value['phase'] == 0
+                  print('실제 API 부팅 및 health 응답 확인')
+                  break
+              except OSError:
+                  time.sleep(0.2)
+          else:
+              raise SystemExit('API 부팅 실패')
+          PY
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.2'
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
+      - name: Record npm lockfile
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for line in Path('frontend/package-lock.json').read_text().splitlines():
+              print('LOCKNPM|' + line)
+          PY
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint
+      - name: TypeScript
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Component tests
+        working-directory: frontend
+        run: npm test
+      - name: Production build
+        working-directory: frontend
+        run: npm run build

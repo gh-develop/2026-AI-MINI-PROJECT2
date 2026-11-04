@@ -1,0 +1,14 @@
+# 개발 도구·의존성 확인
+
+2026-11-04 공식 PyPI/npm 레지스트리의 버전·Python/Node 조건·라이선스 메타데이터를 확인했다.
+
+- Python >=3.11, CI Python 3.12. Node >=22.12, CI Node 24.22.2.
+- FastAPI 0.162.0, Pydantic 2.14.2: MIT. Uvicorn 0.54.0: BSD-3-Clause.
+- pytest 9.2.0, Ruff 0.17.3, mypy 2.4.1: MIT. httpx 0.28.1: BSD 계열.
+- React/React DOM 19.3.1, Vite 8.3.5, Vitest 5.1.0, ESLint: MIT.
+- TypeScript 7.0.2: Apache-2.0. 직접 버전은 pyproject.toml/package.json에 고정한다.
+- npm transitive lock 및 Python freeze는 GitHub Actions에서 해결한 뒤 고정한다. 실제 설치 결과를 기준으로 상태를 갱신한다.
+
+공식 문서: [FastAPI 테스트](https://fastapi.tiangolo.com/tutorial/testing/), [Vite 실행 조건](https://vite.dev/guide/).
+
+분석 대상의 의존성 설치나 빌드는 실행하지 않는다. CI 설치는 이 개발 저장소 자체의 도구만 대상으로 한다. 스캐너와 LLM 의존성은 Phase 0에 추가하지 않았다.
