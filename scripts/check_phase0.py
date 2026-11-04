@@ -10,7 +10,7 @@ for command in ("golden-validate", "run", "compare"):
     args = [sys.executable, "-m", "evaluation.cli", command]
     if command != "golden-validate":
         args += ["--output", str(output)]
-    result = subprocess.run(args, cwd=root, capture_output=True, text=True, encoding="utf-8", timeout=20)
+    result = subprocess.run(args, check=False, cwd=root, capture_output=True, text=True, encoding="utf-8", timeout=20)
     assert result.returncode == 2, (command, result.returncode, result.stderr)
     data = json.loads(result.stdout)
     runs = data.get("runs", [data])

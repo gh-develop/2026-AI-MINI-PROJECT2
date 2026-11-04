@@ -5,7 +5,14 @@ import re
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 
 Domain = Literal["SAST", "SCA", "HARNESS", "GUARDRAIL"]
 Suite = Literal["synthetic_sast", "sca_real", "sca_synthetic", "policy"]
@@ -64,7 +71,7 @@ class Oracle(Contract):
             if not all((self.reviewed_by, self.reviewed_at, self.review_notes)):
                 raise ValueError("APPROVED에는 검수자·검수 시각·근거가 필요합니다")
             assert self.reviewed_at is not None
-            when = datetime.fromisoformat(self.reviewed_at.replace("Z", "+00:00"))
+            when = datetime.fromisoformat(self.reviewed_at)
             if when.tzinfo is None:
                 raise ValueError("검수 시각에는 시간대가 필요합니다")
         return self
@@ -191,7 +198,7 @@ def parse_task(text: str) -> Task:
             raise ValueError("SCA 정답에는 정확한 생태계·좌표·버전·advisory가 필요합니다")
         if task.suite == "sca_synthetic":
             ids = [task.input.advisory_id, *task.expected.matched_advisory_ids]
-            if not all(x.startswith("TEST-ADV-") or x.startswith("TEST-ALIAS-") for x in ids if x):
+            if not all(x.startswith(("TEST-ADV-", "TEST-ALIAS-")) for x in ids if x):
                 raise ValueError("가상 공지는 TEST-ADV/TEST-ALIAS 이름을 사용해야 합니다")
     return task
 

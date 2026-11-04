@@ -7,7 +7,7 @@
 - pytest 9.2.0, Ruff 0.17.3, mypy 2.4.1: MIT. httpx 0.28.1: BSD 계열.
 - React/React DOM 19.3.1, Vite 8.3.5, Vitest 5.1.0, ESLint: MIT.
 - TypeScript 5.9.3 (typescript-eslint와의 peer 범위 호환): Apache-2.0. 직접 버전은 pyproject.toml/package.json에 고정한다.
-- npm transitive lock 및 Python freeze는 GitHub Actions에서 해결한 뒤 고정한다. 실제 설치 결과를 기준으로 상태를 갱신한다.
+- GitHub Actions에서 실제 해결한 frontend/package-lock.json과 backend/requirements.lock.txt를 고정했다. npm ci로 재설치를 검증한다.
 
 공식 문서: [FastAPI 테스트](https://fastapi.tiangolo.com/tutorial/testing/), [Vite 실행 조건](https://vite.dev/guide/).
 

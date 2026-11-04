@@ -37,3 +37,10 @@ backend/app/main.py 및 health 테스트, frontend 기본 화면·계약 테스�
 - python -m pytest: 26 passed / 1 failed. 임시 JSONL 생성의 줄바꿈 누락으로 중복 ID 검사가 아닌 JSON 파싱 오류가 발생했다. 테스트 입력 생성기를 수정한다.
 - npm install: TypeScript 7.0.2와 typescript-eslint 8.72.1의 peer 범위 불일치로 ERESOLVE. 호환되는 TypeScript 5.9.3으로 고정한다.
 - 이후 린트·타입·빌드는 이 실행에서 수행되지 않았다. 재실행 결과를 별도로 기록한다.
+
+### 두 번째 원격 검증 — 실행 41841599335
+
+- python -m pytest: 27 passed / 1 라이브러리 deprecation warning.
+- 프런트 npm 설치, ESLint, TypeScript, Vitest(3 passed), production build 통과.
+- Ruff는 문자열 연결·import 포맷 등 5건을 보고했다. 해당 코드를 수정하고 다음 실행에서 재검증한다. mypy/CLI/API boot는 이 실행에서는 아직 수행되지 않았다.
+- 원격에서 해결한 의존성을 requirements.lock.txt/package-lock.json에 고정한다.
