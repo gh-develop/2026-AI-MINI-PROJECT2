@@ -1,0 +1,3 @@
+<project><modelVersion>4.0.0</modelVersion><groupId>demo</groupId><artifactId>fixture</artifactId><version>1.0.0</version>
+
+<dependencies><dependency><groupId>org.vulnguard.fixture</groupId><artifactId>foxtrot</artifactId><version>2.5.0</version></dependency></dependencies></project>

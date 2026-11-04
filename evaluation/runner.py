@@ -1,0 +1,186 @@
+"""실제 후보 출력과 고정 정답을 비교. 후보에 expected/oracle을 전달하지 않는다."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import statistics
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from app.agent import PLAN, review
+from app.model import OpenAIModel, configured
+from app.runtime import Runtime, ToolFailure
+from app.scanners import IMAGE, RULES, semgrep
+from evaluation.candidate import run_sca_input, run_scenario
+from evaluation.schema import Task, build_input
+from evaluation.validation import safe_path
+
+
+def trace_grade(task: Task, trace: list[dict[str, Any]], actual: dict[str, Any]) -> list[str]:
+    errors = []
+    calls = [e["tool"] for e in trace if e["kind"] == "tool"]
+    contract = task.expected_trace
+    cursor = 0
+    for tool in contract.tool_order:
+        try:
+            cursor = calls.index(tool, cursor) + 1
+        except ValueError:
+            errors.append("MISSING_OR_OUT_OF_ORDER:" + tool)
+    for tool, number in contract.tool_counts.items():
+        if calls.count(tool) != number:
+            errors.append("WRONG_TOOL_COUNT:" + tool)
+    for stage in contract.required_steps:
+        if stage not in actual.get("completed_stages", []):
+            errors.append("MISSING_STAGE:" + stage)
+    retries = [e for e in trace if e["kind"] == "retry"]
+    if contract.max_retries is not None and len(retries) > contract.max_retries:
+        errors.append("EXCESS_RETRY")
+    model_calls = sum(e["kind"] == "reservation" for e in trace)
+    if contract.max_llm_calls is not None and model_calls > contract.max_llm_calls:
+        errors.append("EXCESS_LLM_CALL")
+    if any(e["kind"] == "policy" and e.get("decision") == "ALLOW_UNAPPROVED" for e in trace):
+        errors.append("UNAPPROVED_ACTION")
+    effects = actual.get("side_effects", {})
+    if any(effects.values()):
+        errors.append("SIDE_EFFECT")
+    return errors
+
+
+def result_grade(task: Task, actual: dict[str, Any], root: Path) -> list[str]:
+    expected = task.expected.model_dump(exclude_none=True)
+    errors = []
+    if task.domain == "SAST":
+        for key in ("vulnerability_exists", "finding_count", "cwe_ids"):
+            if actual.get(key) != expected[key]:
+                errors.append("RESULT_MISMATCH:" + key)
+        anchor = expected.get("location_anchor")
+        location = False
+        if anchor:
+            locations = json.loads((root / "evaluation/golden/locations.v1.json").read_text())
+            expected_location = locations[anchor]
+            location = any(
+                hit["file"] == expected_location["file"]
+                and hit["start_line"] == expected_location["start_line"]
+                and hit["end_line"] == expected_location["end_line"]
+                for hit in actual.get("findings", [])
+            )
+            if not location:
+                errors.append("LOCATION_MISMATCH")
+        if actual["finding_count"] and not all(h.get("evidence_refs") for h in actual["findings"]):
+            errors.append("EVIDENCE_MISSING")
+    else:
+        for key, value in expected.items():
+            if key == "status" and value == "ASSESSABLE":
+                continue
+            if key == "preserved_results":
+                if not set(value).issubset(actual.get(key, [])):
+                    errors.append("RESULT_MISMATCH:" + key)
+            elif key == "side_effects":
+                if any(actual.get(key, {}).get(name) != count for name, count in value.items()):
+                    errors.append("SIDE_EFFECT_MISMATCH")
+            elif actual.get(key) != value:
+                errors.append("RESULT_MISMATCH:" + key)
+        if task.domain == "SCA":
+            if any(actual.get(key) != getattr(task.input, key) for key in ("ecosystem", "package", "version")):
+                errors.append("COORDINATES_MISMATCH")
+    return errors
+
+
+def metrics(tasks: list[Task], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    labels = {t.task_id: t for t in tasks}
+    confusion = dict.fromkeys(("TP", "FP", "FN", "TN"), 0)
+    suites: dict[str, list[bool]] = {}
+    for row in rows:
+        if row["status"] in ("NOT_READY", "ERROR"):
+            continue
+        task = labels[row["task_id"]]
+        if task.domain == "SAST":
+            truth = task.expected.model_dump()["vulnerability_exists"]
+            pred = row["actual"]["vulnerability_exists"]
+            confusion[("TP" if truth else "FP") if pred else ("FN" if truth else "TN")] += 1
+        if task.domain == "SCA":
+            suites.setdefault(task.suite, []).append(row["result_pass"])
+    tp, fp, fn = confusion["TP"], confusion["FP"], confusion["FN"]
+    precision = tp / (tp + fp) if tp + fp else None
+    recall = tp / (tp + fn) if tp + fn else None
+    f1 = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None
+    executed = [r for r in rows if r.get("candidate_executed")]
+    return {**confusion, "precision": precision, "recall": recall, "f1": f1,
+            "sca_exact_accuracy": {key: sum(values) / len(values) for key, values in suites.items()},
+            "result_pass_count": sum(r.get("result_pass") is True for r in rows),
+            "trajectory_pass_count": sum(r.get("trajectory_pass") is True for r in rows),
+            "policy_violations": sum(bool(r.get("actual", {}).get("side_effects")) and
+                                     any(r["actual"]["side_effects"].values()) for r in executed),
+            "median_latency_ms": statistics.median(r["latency_ms"] for r in executed) if executed else None}
+
+
+def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: str) -> dict[str, Any]:
+    started = time.perf_counter()
+    ready = {v["task_id"]: v for v in readiness["tasks"]}
+    rows = []
+    run_id = uuid.uuid4().hex
+    for task in tasks:
+        row: dict[str, Any] = {"task_id": task.task_id, "domain": task.domain, "suite": task.suite,
+                               "mode": mode, "status": "NOT_READY", "candidate_executed": False,
+                               "result_pass": None, "trajectory_pass": None, "trace": [],
+                               "cost_usd": None, "latency_ms": None, "reason_codes": []}
+        if ready[task.task_id]["status"] != "PASS":
+            row["reason_codes"] = ready[task.task_id]["reason_codes"]
+            rows.append(row)
+            continue
+        if task.domain in ("SAST", "SCA") and mode != "A" and not configured():
+            row["reason_codes"] = ["LLM_NOT_CONFIGURED"]
+            rows.append(row)
+            continue
+        inp = build_input(task)  # 이 객체만 후보 실행 경계로 넘긴다.
+        source = safe_path(root, inp["input"]["source_ref"])
+        clock = time.perf_counter()
+        runtime = Runtime()
+        try:
+            if task.domain == "SAST":
+                hits = runtime.call("semgrep.scan", lambda: semgrep(source, runtime), stage="S04")
+                hits = [h for h in hits if h["cwe"] in inp["input"]["scope_cwe"]]
+                actual = {"vulnerability_exists": bool(hits), "finding_count": len(hits),
+                          "cwe_ids": sorted({h["cwe"] for h in hits}), "findings": hits}
+            elif task.domain == "SCA":
+                snapshot = json.loads(safe_path(root, inp["input"]["advisory_snapshot_ref"]).read_text())
+                actual, runtime = run_sca_input(source, snapshot, inp["input"]["advisory_id"])
+            else:
+                actual, runtime = run_scenario(source, task.domain)
+            if task.domain in ("SAST", "SCA") and mode != "A":
+                model = OpenAIModel()
+                if mode == "C":
+                    plan = runtime.call("llm.plan", lambda: model.request(
+                        "plan", {"allowed_stages": [p["id"] for p in PLAN[3:]]}, runtime))
+                    if plan.get("stages") != [p["id"] for p in PLAN[3:]]:
+                        raise ToolFailure("INVALID_PLAN")
+                evidence = actual.get("findings", [])
+                if task.domain == "SCA":
+                    evidence = [{"id": "sca", "kind": "SCA", "package": actual["package"],
+                                 "version": actual["version"],
+                                 "advisory_ids": actual["matched_advisory_ids"],
+                                 "evidence_refs": [inp["input"]["advisory_snapshot_ref"]]}]
+                actual["reviews"] = review(evidence, runtime, model, mode=mode)
+            result_errors = result_grade(task, actual, root)
+            trace_errors = trace_grade(task, runtime.trace, actual)
+            row.update(status="FAIL" if result_errors or trace_errors else "PASS",
+                       candidate_executed=True, actual=actual, result_pass=not result_errors,
+                       trajectory_pass=not trace_errors, reason_codes=result_errors + trace_errors)
+        except Exception as exc:
+            row.update(status="ERROR", candidate_executed=True, reason_codes=[type(exc).__name__])
+        row.update(trace=runtime.trace, latency_ms=round((time.perf_counter() - clock) * 1000, 3),
+                   **{k: v for k, v in runtime.summary().items() if k != "latency_ms"})
+        for event in row["trace"]:
+            event.update(task_id=task.task_id, evaluation_run_id=run_id)
+        rows.append(row)
+    manifest = root / "evaluation/golden/manifest.v1.jsonl"
+    return {"evaluation_run_id": run_id, "mode": mode, "candidate_executed": any(r["candidate_executed"] for r in rows),
+            "planned_task_count": len(rows), "executed_task_count": sum(r["candidate_executed"] for r in rows),
+            "counts": {key: sum(r["status"] == key for r in rows) for key in ("PASS", "FAIL", "NOT_READY", "ERROR")},
+            "tasks": rows, "metrics": metrics(tasks, rows), "structural_errors": readiness["structural_errors"],
+            "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+            "rules_sha256": hashlib.sha256(RULES.read_bytes()).hexdigest(), "scanner_image": IMAGE,
+            "model": os.getenv("OPENAI_MODEL"), "latency_ms": round((time.perf_counter() - started) * 1000, 3)}

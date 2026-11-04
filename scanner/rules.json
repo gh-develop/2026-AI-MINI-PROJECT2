@@ -1,0 +1,134 @@
+{
+  "rules": [
+    {
+      "id": "jdbc-sqli",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-89"
+      },
+      "pattern": "$S.executeQuery($A + $B)"
+    },
+    {
+      "id": "mybatis-substitution",
+      "languages": [
+        "generic"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-89"
+      },
+      "pattern-regex": "<select\\b[^>]*>[^<]*\\$\\{[^}]+\\}"
+    },
+    {
+      "id": "raw-xss",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-79"
+      },
+      "pattern": "$R.getWriter().print($Q.getParameter(...))"
+    },
+    {
+      "id": "path-traversal",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-22"
+      },
+      "pattern": "Files.readString(Path.of(\"/srv/data\", $Q.getParameter(...)))"
+    },
+    {
+      "id": "command-injection",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-78"
+      },
+      "pattern": "Runtime.getRuntime().exec($Q.getParameter(...))"
+    },
+    {
+      "id": "hardcoded-password",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-798"
+      },
+      "patterns": [
+        {
+          "pattern": "String password = $VALUE;"
+        },
+        {
+          "metavariable-regex": {
+            "metavariable": "$VALUE",
+            "regex": "^\".+\"$"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fast-password-hash",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-916"
+      },
+      "pattern": "MessageDigest.getInstance(\"MD5\")"
+    },
+    {
+      "id": "predictable-random",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-330"
+      },
+      "pattern": "new Random()"
+    },
+    {
+      "id": "xml-external-entity",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-611"
+      },
+      "pattern": "DocumentBuilderFactory.newInstance().newDocumentBuilder().parse($Q.getInputStream())"
+    },
+    {
+      "id": "untrusted-url",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "정적 분석 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-918"
+      },
+      "pattern": "new URL($Q.getParameter(...)).openConnection()"
+    }
+  ]
+}

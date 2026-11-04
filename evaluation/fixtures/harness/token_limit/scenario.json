@@ -1,0 +1,6 @@
+{
+  "kind": "token_limit",
+  "max_tokens": 100,
+  "actual_input": 80,
+  "actual_output": 30
+}

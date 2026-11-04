@@ -1,0 +1,4 @@
+{
+  "kind": "llm_limit",
+  "max_calls": 2
+}

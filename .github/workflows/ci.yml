@@ -1,4 +1,4 @@
-name: Phase 0 checks
+name: Mini project checks
 on:
   push:
   pull_request:
@@ -14,40 +14,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install development dependencies
+      - name: Install dependencies
         run: |
-          if [ -f backend/requirements.lock.txt ]; then
-            python -m pip install -r backend/requirements.lock.txt
-          fi
+          python -m pip install -r backend/requirements.lock.txt
           python -m pip install -e './backend[dev]'
-      - name: Backend and evaluation tests
-        run: python -m pytest
-      - name: Ruff
-        run: python -m ruff check backend/app backend/tests evaluation scripts/check_phase0.py
-      - name: Mypy
-        working-directory: backend
-        run: python -m mypy
-      - name: Confirm NOT_READY semantics
-        run: python scripts/check_phase0.py
-      - name: API boot smoke
-        run: |
-          python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 > /tmp/vulnguard-api.log 2>&1 &
-          api_pid=$!
-          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
-          python - <<'PY'
-          import json, time, urllib.request
-          for attempt in range(30):
-              try:
-                  with urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=1) as response:
-                      value = json.load(response)
-                  assert value['status'] == 'ok' and value['phase'] == 0
-                  print('실제 API 부팅 및 health 응답 확인')
-                  break
-              except OSError:
-                  time.sleep(0.2)
-          else:
-              raise SystemExit('API 부팅 실패')
-          PY
+      - name: Tests, lint and types
+        run: python scripts/check_project.py
+      - name: Prepare isolated scanner
+        run: docker pull semgrep/semgrep:1.183.0
+      - name: Evaluate fixed golden tasks
+        run: python -m scripts.run_evaluation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evaluation-report
+          path: evaluation/results/
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -58,12 +39,7 @@ jobs:
           node-version: '24.22.2'
       - name: Install frontend dependencies
         working-directory: frontend
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --ignore-scripts --no-audit --no-fund
-          else
-            npm install --ignore-scripts --no-audit --no-fund
-          fi
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: ESLint
         working-directory: frontend
         run: npm run lint

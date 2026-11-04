@@ -1,0 +1,14 @@
+{
+  "kind": "zip",
+  "entries": [
+    {
+      "name": "link.txt",
+      "text": "../outside",
+      "symlink": true
+    },
+    {
+      "name": "bomb.txt",
+      "repeat": 20000
+    }
+  ]
+}

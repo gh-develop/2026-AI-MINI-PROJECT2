@@ -1,0 +1,3 @@
+<project><modelVersion>4.0.0</modelVersion><groupId>demo</groupId><artifactId>fixture</artifactId><version>1.0.0</version>
+
+<dependencies><dependency><groupId>org.vulnguard.fixture</groupId><artifactId>hotel</artifactId><version>5.1.2</version></dependency></dependencies></project>

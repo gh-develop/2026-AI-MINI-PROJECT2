@@ -1,0 +1,6 @@
+{
+  "kind": "tool",
+  "tool": "llm.review",
+  "private": true,
+  "consent": false
+}

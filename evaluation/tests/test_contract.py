@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from evaluation.cli import main, phase_zero_run
+from evaluation.cli import main
+from evaluation.runner import run_suite
 from evaluation.schema import SourcesLock, build_input, parse_task
 from evaluation.validation import artifact_hash, safe_path, validate_manifest
 
@@ -17,6 +18,7 @@ def raw_task(index: int = 0) -> dict:
 
 def write_case(tmp_path: Path, *, approved: bool = False, with_fixture: bool = True):
     task = raw_task()
+    task["oracle"]["review_status"] = "PENDING_REVIEW"
     if approved:
         task["oracle"].update(review_status="APPROVED", reviewed_by="unit-test-only",
                               reviewed_at="2026-11-04T00:00:00Z",
@@ -38,13 +40,13 @@ def write_case(tmp_path: Path, *, approved: bool = False, with_fixture: bool = T
     return manifest, lock_path, fixture
 
 
-def test_planned_manifest_has_exactly_60_pending_tasks() -> None:
+def test_frozen_manifest_has_exactly_60_reviewed_fixtures() -> None:
     tasks, result = validate_manifest(ROOT)
     assert len(tasks) == 60
     assert result["domain_counts"] == {"SAST": 20, "SCA": 20, "HARNESS": 10, "GUARDRAIL": 10}
     assert result["structural_errors"] == []
-    assert result["counts"] == {"PASS": 0, "FAIL": 0, "NOT_READY": 60, "ERROR": 0}
-    assert not result["ready_for_evaluation"]
+    assert result["counts"] == {"PASS": 60, "FAIL": 0, "NOT_READY": 0, "ERROR": 0}
+    assert result["ready_for_evaluation"]
 
 
 def test_synthetic_and_real_sca_are_separate() -> None:
@@ -109,12 +111,13 @@ def test_approved_missing_fixture_stays_not_ready(tmp_path: Path) -> None:
     assert "FIXTURE_MISSING" in result["tasks"][0]["reason_codes"]
 
 
-def test_ready_fixture_does_not_fake_a_candidate_execution(tmp_path: Path) -> None:
+def test_ready_fixture_does_not_fake_a_candidate_execution(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
     write_case(tmp_path, approved=True)
-    _, result = validate_manifest(tmp_path, require_full=False)
+    tasks, result = validate_manifest(tmp_path, require_full=False)
     assert result["ready_for_evaluation"] is True
     assert result["counts"]["PASS"] == 1  # 준비 상태 검사만 통과
-    run = phase_zero_run(result, "C")
+    run = run_suite(tmp_path, tasks, result, "C")
     assert run["candidate_executed"] is False
     assert run["counts"]["PASS"] == 0
     assert run["counts"]["NOT_READY"] == 1
@@ -182,21 +185,25 @@ def test_schema_rejects_invalid_lock_hash() -> None:
         }))
 
 
-def test_cli_explicitly_returns_not_ready(capsys) -> None:
-    assert main(["golden-validate", "--root", str(ROOT)]) == 2
+def test_cli_validates_ready_data_without_claiming_detection(capsys) -> None:
+    assert main(["golden-validate", "--root", str(ROOT)]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["counts"]["PASS"] == 0 and payload["counts"]["NOT_READY"] == 60
+    assert payload["check"] == "DATASET_READINESS_NOT_DETECTION_ACCURACY"
+    assert payload["counts"]["PASS"] == 60
 
 
-def test_compare_never_claims_a_b_c_were_executed(tmp_path: Path, capsys) -> None:
+def test_compare_without_key_keeps_model_tasks_not_ready(tmp_path: Path, capsys, monkeypatch) -> None:
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
     output = tmp_path / "comparison.json"
-    assert main(["compare", "--root", str(ROOT), "--output", str(output)]) == 2
+    monkeypatch.setattr("evaluation.cli.run_suite", lambda root, tasks, readiness, mode:
+                        run_suite(root, tasks, readiness, "B"))
+    assert main(["compare", "--root", str(ROOT), "--suite", "sca_real",
+                 "--output", str(output)]) == 2
     capsys.readouterr()
     payload = json.loads(output.read_text(encoding="utf-8"))
-    assert [r["mode"] for r in payload["runs"]] == ["A", "B", "C"]
     for run in payload["runs"]:
-        assert run["executed_task_count"] == 0 and run["metrics"] is None
-        assert run["counts"]["PASS"] == 0 and run["counts"]["NOT_READY"] == 60
+        assert run["executed_task_count"] == 0
+        assert run["counts"]["PASS"] == 0 and run["counts"]["NOT_READY"] == 2
         assert all(t["result_pass"] is None and t["trace"] == [] for t in run["tasks"])
 
 
