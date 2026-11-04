@@ -48,8 +48,8 @@ def markdown(report: dict[str, Any]) -> str:
         lines += [
             f"## 구성 {run['mode']}", "",
             f"계획 {run['planned_task_count']}개 / 실제 실행 {run['executed_task_count']}개",
-            f"PASS {run['counts']['PASS']} / FAIL {run['counts']['FAIL']} / "
-            f"NOT_READY {run['counts']['NOT_READY']} / ERROR {run['counts']['ERROR']}", "",
+            (f"PASS {run['counts']['PASS']} / FAIL {run['counts']['FAIL']} / "
+            f"NOT_READY {run['counts']['NOT_READY']} / ERROR {run['counts']['ERROR']}"), "",
             "| TASK | 상태 | 사유 |", "|---|---|---|",
         ]
         lines += [f"| {t['task_id']} | {t['status']} | {', '.join(t['reason_codes'])} |"
