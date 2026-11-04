@@ -53,7 +53,28 @@ try:
     status, exported = request("/scans/" + scan_id + "/export",
                                {"ticket": pending["ticket"], "sha256": pending["sha256"], "approved": True})
     assert status == 200 and exported["findings"]
-    print("SMOKE: 실제 API/격리 스캐너/승인 거절/티켓 재사용 차단/승인 다운로드 통과")
+    status, pending_scan = request("/scans", {"sample": "jdbc", "mode": "A"})
+    assert status == 202
+    canceled_id = pending_scan["scan_id"]
+    for _ in range(100):
+        live = subprocess.run(["docker", "ps", "-q", "--filter", "name=vulnguard-"],
+                              capture_output=True, text=True, check=True)
+        if live.stdout.strip():
+            break
+        time.sleep(0.05)
+    else:
+        raise AssertionError("SCANNER_DID_NOT_START")
+    request("/scans/" + canceled_id + "/cancel", {})
+    for _ in range(100):
+        _, canceled = request("/scans/" + canceled_id)
+        if canceled["status"] != "RUNNING":
+            break
+        time.sleep(0.2)
+    assert canceled["status"] == "CANCELED", canceled
+    remaining = subprocess.run(["docker", "ps", "-aq", "--filter", "name=vulnguard-"],
+                               capture_output=True, text=True, check=True)
+    assert remaining.stdout.strip() == "", "SCANNER_CONTAINER_LEAK"
+    print("SMOKE: 실제 API/격리 스캐너/승인 거절/티켓 재사용 차단/승인 다운로드/취소·컨테이너 정리 통과")
 finally:
     process.terminate()
     process.wait(timeout=10)

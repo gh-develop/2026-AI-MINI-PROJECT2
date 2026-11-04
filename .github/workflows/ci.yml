@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_llm:
+        description: '유료 B/C 평가 실행 (최대 160회 모델 호출, 저장소 Secrets/Variables 설정 필요)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -25,6 +30,12 @@ jobs:
       - name: API and approval smoke
         run: python scripts/smoke_api.py
       - name: Evaluate fixed golden tasks
+        env:
+          OPENAI_API_KEY: ${{ github.event_name == 'workflow_dispatch' && inputs.run_llm && secrets.OPENAI_API_KEY || '' }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          LLM_INPUT_USD_PER_M: ${{ vars.LLM_INPUT_USD_PER_M }}
+          LLM_CACHED_USD_PER_M: ${{ vars.LLM_CACHED_USD_PER_M }}
+          LLM_OUTPUT_USD_PER_M: ${{ vars.LLM_OUTPUT_USD_PER_M }}
         run: python -m scripts.run_evaluation
       - uses: actions/upload-artifact@v4
         if: always()

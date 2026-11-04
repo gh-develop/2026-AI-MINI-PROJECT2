@@ -175,3 +175,26 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 ### 재현 메타데이터 보강 검증 — 실행 41849681376
 
 추가 테스트 포함 45 passed / 1 failed. 미실행 단일 임시 fixture에 위치 메타데이터 파일이 없는데 보고서 해시 계산이 이를 필수로 읽은 오류다. 위치 파일 없는 미실행 보고서는 해당 해시를 null로 처리하도록 수정했다. Ruff/mypy와 프런트 검증은 통과했다.
+
+## 후속 구현 검증 완료 — 기준 실행 41849849433
+
+[실제 Actions](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41849849433), 검증 소스 커밋 1eb3323e79bb0460a637f1b0e034fe963fc4f454.
+- python -m pytest: 46 passed / 1 라이브러리 deprecation warning.
+- python -m ruff check backend/app backend/tests evaluation scripts/check_project.py scripts/run_evaluation.py scripts/smoke_api.py: 통과.
+- backend에서 python -m mypy: 15개 소스 통과.
+- npm run lint / npm run typecheck / npm test(3 passed) / npm run build: 모두 통과.
+- python scripts/smoke_api.py: 실제 HTTP API·스캐너·승인 거절/재사용 차단/승인 다운로드 통과.
+- python -m scripts.run_evaluation: A 60 PASS, B/C 각 20 PASS + 40 NOT_READY. 미실행 LLM을 PASS로 세지 않음.
+- 검증된 원시 JSON/태스크별 TRACE 및 Markdown은 evaluation/reports/에 보관한다. 파일의 source_commit이 측정 대상을 가리킨다.
+
+이번 요구사항에 연결된 구현:
+1. 계획 후 실행: app/agent.py + model.py. 단일 오케스트레이터/대안 배제 이유는 presentation-guide.md.
+2. 하네스: runtime/context. 호출 전 단계·LLM·토큰·시간 검사, 정산/중단·재시도·부분 보존·압축. 장기기억 생략 근거 문서화.
+3. 가드레일: 등급/실행 게이트, ZIP/SSRF/사설 전송 경계, 실제 보고서 승인, 10개 공격/거절 태스크. 인젝션은 악성 모델 요청을 강제 재현한 게이트 시험이며 실제 모델 공격 성공률 실험은 아님.
+4. 평가: 실제 60개 입력·정답 위치·스냅샷·검수·해시 및 결과/궤적 채점. 실제 SAST10/10 양음성, SCA20, 하네스10, 가드레일10 통과. A/B/C 비교와 task별 비용/지연/TRACE 지원.
+
+관련 FR의 미니 범위 구현: FR-001(ZIP만), FR-007(최소 결과 UI), FR-008(계획 실행), FR-009, FR-010, FR-011, FR-012, FR-013, FR-016(보고서 내보내기만), FR-022, FR-023, FR-024(실험 실행 경로). 원본의 GitHub 수집·전이 의존성·자유 서술 AI 패치·운영 서비스 등 전체 FR 수용 기준이 모두 끝난 것은 아니다.
+
+남은 실측: 사용자 API 키/모델/가격을 설정한 실제 B/C 모델 비교. 자동 push/PR에는 키를 전달하지 않는다. Actions 수동 run_llm=true일 때만 실행한다.
+한계: 좁은 교육용 10개 룰·합성 데이터 다수·Codex 자체 검수·B/C 반복 실험 미수행. 일반 프로젝트 안전 판정을 보장하지 않는다.
+후속으로 취소·컨테이너 정리 smoke를 보강했으며 최종 커밋 Actions 결과는 실행 목록에서 확인한다.

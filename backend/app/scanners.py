@@ -50,9 +50,12 @@ def semgrep(root: Path, runtime: Runtime) -> list[dict[str, Any]]:
                 raise ToolFailure("SCANNER_INCOMPLETE")
         finally:
             if process.poll() is None:
-                subprocess.run(["docker", "rm", "-f", name], capture_output=True,
-                               timeout=10, check=False)
+                # CLI를 먼저 정지시켜 추가 생성/시작을 막고 컨테이너도 제거한다.
                 process.kill()
+                process.wait(timeout=5)
+                cleanup = subprocess.run(["docker", "rm", "-f", name], capture_output=True,
+                                         timeout=10, check=False)
+                runtime.emit("scanner_cleanup", removed=cleanup.returncode == 0)
             process.wait(timeout=10)
     findings = []
     for match in raw.get("results", []):

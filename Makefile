@@ -6,7 +6,7 @@ test:
 	$(PYTHON) -m pytest
 	cd frontend && npm test
 lint:
-	$(PYTHON) -m ruff check backend/app backend/tests evaluation scripts/check_phase0.py
+	$(PYTHON) -m ruff check backend/app backend/tests evaluation scripts
 	cd frontend && npm run lint
 typecheck:
 	cd backend && $(PYTHON) -m mypy
