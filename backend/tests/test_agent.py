@@ -122,3 +122,69 @@ def test_stop_by_clock_does_not_call_next_tool() -> None:
     with pytest.raises(Stop, match="TIME_LIMIT"):
         runtime.call("source.read", lambda: calls.append(True))
     assert calls == []
+
+
+def test_zip_bomb_is_rejected_without_symlink(tmp_path: Path) -> None:
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("large.txt", "A" * 20000)
+    with pytest.raises(ValueError, match="ZIP_BOMB"):
+        extract_zip(data.getvalue(), tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_valid_zip_is_accepted(tmp_path: Path) -> None:
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr("demo/Example.java", "class Example {}")
+    extract_zip(data.getvalue(), tmp_path)
+    assert (tmp_path / "demo/Example.java").read_text() == "class Example {}"
+
+
+def test_plan_execute_can_request_evidence_within_three_model_calls(tmp_path: Path) -> None:
+    from app.agent import PLAN, run_scan
+    model = FakeModel([
+        {"stages": [p["id"] for p in PLAN[3:]]},
+        {"requests": [{"name": "evidence.get", "arguments": {"finding_id": "mock-one"}}]},
+        {"reviews": [{"finding_id": "mock-one", "verdict": "REVIEW_REQUIRED", "remediation": "PARAMETERIZE"}]},
+    ])
+    runtime = Runtime()
+    result = run_scan(tmp_path, runtime, model=model,
+                      scanner=lambda source, rt: [mock_finding()], sca_function=lambda *args: [])
+    assert result["status"] == "COMPLETED"
+    assert model.calls == 3
+    assert result["reviews"][0]["finding_id"] == "mock-one"
+    assert any(e.get("tool") == "evidence.get" for e in runtime.trace)
+
+
+def test_provider_usage_and_cached_cost_are_accounted_without_live_network(monkeypatch) -> None:
+    import httpx
+
+    from app.model import OpenAIModel
+
+    monkeypatch.setenv("OPENAI_API_KEY", "TEST_ONLY_NOT_REAL")
+    monkeypatch.setenv("OPENAI_MODEL", "unit-test-model")
+    monkeypatch.setenv("LLM_INPUT_USD_PER_M", "2")
+    monkeypatch.setenv("LLM_CACHED_USD_PER_M", "0.2")
+    monkeypatch.setenv("LLM_OUTPUT_USD_PER_M", "10")
+    real_client = httpx.Client
+    seen = []
+
+    def transport(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={
+            "status": "completed", "model": "unit-test-model",
+            "usage": {"input_tokens": 1234, "output_tokens": 200,
+                      "input_tokens_details": {"cached_tokens": 1000}},
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": '{"reviews":[]}'}]}],
+        })
+
+    monkeypatch.setattr("app.model.httpx.Client",
+                        lambda **kwargs: real_client(transport=httpx.MockTransport(transport)))
+    runtime = Runtime()
+    runtime.call("llm.review", lambda: OpenAIModel().request("review", {"findings": []}, runtime))
+    assert seen[0]["store"] is False
+    assert seen[0]["max_output_tokens"] == 1024
+    assert runtime.summary()["cached_input_tokens"] == 1000
+    assert runtime.summary()["cost_usd"] == pytest.approx(0.002668)
+    assert "TEST_ONLY_NOT_REAL" not in json.dumps(runtime.trace)

@@ -1,16 +1,15 @@
-# Phase 0 API 계약
+# 미니 프로젝트 API
 
-GET /api/v1/health → HTTP 200
+GET /api/v1/health: API 생존과 scanner/LLM 설정 여부. scanner_ready는 고정 Docker 이미지가 로컬에 있는지이며 실제 분석 성공을 보장하지 않는다.
 
-```json
-{
-  "status": "ok",
-  "service": "VulnGuard AI",
-  "phase": 0,
-  "message": "기본 API가 실행 중입니다. 취약점 분석 기능은 아직 준비되지 않았습니다.",
-  "scanner_ready": false,
-  "llm_ready": false
-}
-```
+GET /api/v1/samples: 입력 예제 목록.
+POST /api/v1/scans: sample 또는 zip_base64 중 하나, mode A/B/C, 예산, 외부 AI 전송 동의. 202 + scan_id.
+GET /api/v1/scans: 메모리 실행 목록.
+GET /api/v1/scans/{id}: 상태/결과/한계/종료 사유/usage/TRACE.
+POST /api/v1/scans/{id}/cancel: 취소 플래그 설정. 실행기는 다음 검사에서 중단하고 프로세스를 정리한다.
+POST /api/v1/scans/{id}/export-request: 정확한 내보낼 내용/해시/만료 티켓을 보여준다.
+POST /api/v1/scans/{id}/export: ticket/sha256/approved. 승인 시 JSON, 거절 204, 재사용/불일치/만료 403.
+GET /api/v1/evaluation: 보관된 실제 평가 JSON. 보고서 없으면 NOT_READY.
 
-외부 연결이나 DB 상태를 뜻하지 않는다. 스캔·업로드·프로젝트 쓰기 API는 미구현이며 404다. 키·환경변수 값·서버 파일 경로는 반환하지 않는다.
+입력 오류는 원문을 되돌리지 않는 422. 과대 본문은 413, 교차 출처 변경 요청은 403.
+로컬 단일 프로세스용이며 인증/운영 배포는 포함하지 않는다.

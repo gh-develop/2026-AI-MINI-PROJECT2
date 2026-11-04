@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from typing import Any, Protocol
 
@@ -39,7 +40,7 @@ class OpenAIModel:
                 parsed_prices = [float(value or "0") for value in prices]
             except ValueError:
                 raise ToolFailure("INVALID_PRICING") from None
-            if any(value < 0 for value in parsed_prices):
+            if any(not math.isfinite(value) or value < 0 for value in parsed_prices):
                 raise ToolFailure("INVALID_PRICING")
         runtime.reserve_model(input_bound, output_limit)
         reservation = input_bound + output_limit

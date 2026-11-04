@@ -157,3 +157,17 @@ FR-001/007/008/009/010/011/012/013/016/022/023/024 관련 미니 기능을 대�
 ### 후속 두 번째 검증 — 실행 41848589876
 
 Python 42 passed / 1 warning, mypy 15개 소스 파일 통과, 프런트 모든 검증 통과. Ruff의 backend 하위 설정에서 import 분류 1건이 남아 known-first-party를 루트 설정과 일치시킨다. 실제 스캐너 평가는 아직 실행되지 않았다.
+
+
+### 후속 실제 평가 — 실행 41848794644
+
+커밋 0f0e5acdc4a3396ac3dee6756def16fb2b1f62bb, backend/frontend job 모두 success.
+Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 lint/typecheck/3 tests/build 통과.
+실제 격리된 Semgrep + 고정 SCA 스냅샷 + fault/공격 입력 평가:
+- A: PASS 60 / FAIL 0 / NOT_READY 0 / ERROR 0.
+- SAST TP10/FP0/FN0/TN10, Precision/Recall/F1=1.0, 파일·라인 및 근거 일치 10/10.
+- SCA 실데이터 2/2, 합성 18/18. 정책 위반 0.
+- B/C: 각 PASS 20(하네스/정책), NOT_READY 40(실제 LLM 미설정). 유료 모델 성능 비교는 완료되지 않았다.
+이 수치는 좁은 교육용 fixture 결과이며 일반 보안 성능이나 안전 보장을 의미하지 않는다.
+
+이후 실제 HTTP API/승인 흐름 smoke, 정상 ZIP/압축 한도, C 근거 재요청, provider usage/캐시 비용 계산의 모의 HTTP 검증을 보강한다. 원격 검증 후 최종 결과를 기록한다.

@@ -60,3 +60,12 @@ Phase 0 기본 결과: **60 NOT_READY / 0 PASS / 실제 실행 0**. A/B/C 비교
 ## 해시 방식
 
 파일은 원본 바이트 SHA-256. 디렉터리는 상대 POSIX 경로 정렬 후 각 파일의 경로 길이(8-byte big-endian), UTF-8 경로, 내용 길이(동일), 원본 바이트를 순서대로 SHA-256에 반영한다. 링크와 빈 디렉터리를 승인하지 않는다. 입력이나 해시 계산 과정에서 코드를 실행하지 않는다.
+
+
+## 후속 구현 상태
+
+최신 사용자 요청으로 실제 60개 fixture와 정답 위치표를 구축했다. expected 값은 초기 계약과 동일하며 Codex의 source-contract 자체 검수로 APPROVED, 파일/스냅샷 SHA-256으로 FROZEN 상태다. 위 Phase 0의 60 NOT_READY 수치는 초기 이력이다. 현재 실행 결과는 evaluation/reports/latest.json과 Actions에서 확인한다. 검수 승인을 실행 PASS와 혼동하지 않는다.
+
+실제 run/compare/report는 evaluation.runner로 연결한다. PASS는 결과와 궤적 assertion 전부 충족할 때만 발생한다. SAST는 Semgrep 실제 컨테이너, SCA는 고정 snapshot, HNS/GRD는 명시적 fault/attack 시나리오를 실행한다. B/C 탐지 40개는 실제 모델 미설정 시 NOT_READY다. source_commit/manifest/rule 해시, 모델, task별 trace·latency·사용량·비용을 기록한다.
+
+locations.v1.json은 정답 위치 파일로 후보에 전달하지 않는다. API/사용자 LLM 입력에도 포함하지 않는다.

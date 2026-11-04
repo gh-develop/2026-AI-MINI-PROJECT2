@@ -4,7 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import statistics
+import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -188,11 +190,21 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             event.update(task_id=task.task_id, evaluation_run_id=run_id)
         rows.append(row)
     manifest = root / "evaluation/golden/manifest.v1.jsonl"
+    try:
+        image_digest = subprocess.run(
+            ["docker", "image", "inspect", "--format={{.Id}}", IMAGE],
+            capture_output=True, text=True, timeout=5, check=False,
+        ).stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        image_digest = None
     return {"evaluation_run_id": run_id, "mode": mode, "candidate_executed": any(r["candidate_executed"] for r in rows),
             "planned_task_count": len(rows), "executed_task_count": sum(r["candidate_executed"] for r in rows),
             "counts": {key: sum(r["status"] == key for r in rows) for key in ("PASS", "FAIL", "NOT_READY", "ERROR")},
             "tasks": rows, "metrics": metrics(tasks, rows), "structural_errors": readiness["structural_errors"],
             "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
-            "rules_sha256": hashlib.sha256(RULES.read_bytes()).hexdigest(), "scanner_image": IMAGE,
+            "rules_sha256": hashlib.sha256(RULES.read_bytes()).hexdigest(),
+            "sources_lock_sha256": hashlib.sha256((root / "evaluation/golden/sources.lock.json").read_bytes()).hexdigest(),
+            "locations_sha256": hashlib.sha256((root / "evaluation/golden/locations.v1.json").read_bytes()).hexdigest(),
+            "scanner_image": IMAGE, "scanner_image_digest": image_digest, "python_version": platform.python_version(),
             "model": os.getenv("OPENAI_MODEL"), "source_commit": os.getenv("GITHUB_SHA"),
             "cost_scope": "LLM_ONLY", "tool_cost_usd": None, "latency_ms": round((time.perf_counter() - started) * 1000, 3)}

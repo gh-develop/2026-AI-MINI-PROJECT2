@@ -134,7 +134,7 @@ def start_scan(request: ScanRequest) -> dict[str, str]:
         scan_id = secrets.token_urlsafe(18)
         runtime = Runtime(Budget(request.max_steps, request.max_llm_calls,
                                  request.max_tokens, request.max_seconds),
-                          cancel=Event(), private=request.private_source and not bool(request.sample),
+                          cancel=Event(), private=not bool(request.sample),
                           consent=request.external_llm_consent)
         runs[scan_id] = {"status": "RUNNING", "created": time.monotonic(), "runtime": runtime}
     Thread(target=worker, args=(scan_id, request, runtime), daemon=True).start()
