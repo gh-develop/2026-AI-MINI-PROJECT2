@@ -31,3 +31,9 @@ backend/app/main.py 및 health 테스트, frontend 기본 화면·계약 테스�
 ### 남은 작업
 
 실제 fixture·스냅샷·사람 검수·고정 해시, 입력 수집과 SAST/SCA, 하네스·가드레일, 실제 채점과 A/B/C 비교는 이후 단계다. Phase 0 테스트가 통과해도 전체 P0 완료가 아니다.
+
+### 첫 원격 검증 — 실행 41841320552
+
+- python -m pytest: 26 passed / 1 failed. 임시 JSONL 생성의 줄바꿈 누락으로 중복 ID 검사가 아닌 JSON 파싱 오류가 발생했다. 테스트 입력 생성기를 수정한다.
+- npm install: TypeScript 7.0.2와 typescript-eslint 8.72.1의 peer 범위 불일치로 ERESOLVE. 호환되는 TypeScript 5.9.3으로 고정한다.
+- 이후 린트·타입·빌드는 이 실행에서 수행되지 않았다. 재실행 결과를 별도로 기록한다.

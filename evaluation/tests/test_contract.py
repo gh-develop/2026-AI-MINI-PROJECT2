@@ -28,7 +28,7 @@ def write_case(tmp_path: Path, *, approved: bool = False, with_fixture: bool = T
     golden = tmp_path / "evaluation/golden"
     golden.mkdir(parents=True)
     manifest = golden / "manifest.v1.jsonl"
-    manifest.write_text(json.dumps(task), encoding="utf-8")
+    manifest.write_text(json.dumps(task) + "\n", encoding="utf-8")
     lock = {"dataset_version": "golden-v1", "state": "DRAFT", "tasks": {
         task["task_id"]: {"fixture_sha256": artifact_hash(fixture) if with_fixture else None,
                          "snapshot_sha256": None, "captured_at": None},
