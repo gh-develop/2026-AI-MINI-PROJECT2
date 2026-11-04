@@ -37,3 +37,6 @@ python_version = "3.11"
 strict = true
 files = ["app", "../evaluation"]
 exclude = ["(^|/)tests/"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "evaluation"]

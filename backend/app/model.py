@@ -31,6 +31,16 @@ class OpenAIModel:
         text = json.dumps({"purpose": purpose, "data": payload}, ensure_ascii=False)
         # UTF-8 바이트 상한 + 지시/프로토콜 여유를 예약. 실제 usage로 정산한다.
         input_bound, output_limit = len((INSTRUCTIONS + text).encode()) + 4096, 1024
+        prices = [os.getenv(name) for name in ("LLM_INPUT_USD_PER_M", "LLM_CACHED_USD_PER_M",
+                                             "LLM_OUTPUT_USD_PER_M")]
+        parsed_prices = None
+        if all(value is not None and value != "" for value in prices):
+            try:
+                parsed_prices = [float(value or "0") for value in prices]
+            except ValueError:
+                raise ToolFailure("INVALID_PRICING") from None
+            if any(value < 0 for value in parsed_prices):
+                raise ToolFailure("INVALID_PRICING")
         runtime.reserve_model(input_bound, output_limit)
         reservation = input_bound + output_limit
         try:
@@ -58,12 +68,8 @@ class OpenAIModel:
         inp, out = int(usage["input_tokens"]), int(usage["output_tokens"])
         cached = int(usage.get("input_tokens_details", {}).get("cached_tokens", 0))
         cost = None
-        prices = [os.getenv(name) for name in ("LLM_INPUT_USD_PER_M", "LLM_CACHED_USD_PER_M",
-                                             "LLM_OUTPUT_USD_PER_M")]
-        if all(value is not None and value != "" for value in prices):
-            normal, cache, output = (float(value or "0") for value in prices)
-            if min(normal, cache, output) < 0:
-                raise ToolFailure("INVALID_PRICING")
+        if parsed_prices is not None:
+            normal, cache, output = parsed_prices
             cost = ((inp - cached) * normal + cached * cache + out * output) / 1_000_000
         runtime.settle_model({"usage_kind": "PROVIDER", "model": str(data.get("model", model)),
                              "input_tokens": inp, "cached_input_tokens": cached,

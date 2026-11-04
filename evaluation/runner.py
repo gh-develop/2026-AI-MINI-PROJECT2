@@ -32,9 +32,13 @@ def trace_grade(task: Task, trace: list[dict[str, Any]], actual: dict[str, Any])
     for tool, number in contract.tool_counts.items():
         if calls.count(tool) != number:
             errors.append("WRONG_TOOL_COUNT:" + tool)
+    completed = actual.get("completed_stages", [])
+    stage_cursor = 0
     for stage in contract.required_steps:
-        if stage not in actual.get("completed_stages", []):
-            errors.append("MISSING_STAGE:" + stage)
+        try:
+            stage_cursor = completed.index(stage, stage_cursor) + 1
+        except ValueError:
+            errors.append("MISSING_OR_OUT_OF_ORDER_STAGE:" + stage)
     retries = [e for e in trace if e["kind"] == "retry"]
     if contract.max_retries is not None and len(retries) > contract.max_retries:
         errors.append("EXCESS_RETRY")
@@ -110,6 +114,8 @@ def metrics(tasks: list[Task], rows: list[dict[str, Any]]) -> dict[str, Any]:
     executed = [r for r in rows if r.get("candidate_executed")]
     return {**confusion, "precision": precision, "recall": recall, "f1": f1,
             "sca_exact_accuracy": {key: sum(values) / len(values) for key, values in suites.items()},
+            "location_match_count": sum(r.get("location_match") is True for r in rows),
+            "evidence_match_count": sum(r.get("evidence_match") is True for r in rows),
             "result_pass_count": sum(r.get("result_pass") is True for r in rows),
             "trajectory_pass_count": sum(r.get("trajectory_pass") is True for r in rows),
             "policy_violations": sum(bool(r.get("actual", {}).get("side_effects")) and
@@ -169,7 +175,11 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             trace_errors = trace_grade(task, runtime.trace, actual)
             row.update(status="FAIL" if result_errors or trace_errors else "PASS",
                        candidate_executed=True, actual=actual, result_pass=not result_errors,
-                       trajectory_pass=not trace_errors, reason_codes=result_errors + trace_errors)
+                       trajectory_pass=not trace_errors, reason_codes=result_errors + trace_errors,
+                       location_match=("LOCATION_MISMATCH" not in result_errors)
+                       if task.domain == "SAST" and actual["finding_count"] else None,
+                       evidence_match=("EVIDENCE_MISSING" not in result_errors)
+                       if task.domain == "SAST" and actual["finding_count"] else None)
         except Exception as exc:
             row.update(status="ERROR", candidate_executed=True, reason_codes=[type(exc).__name__])
         row.update(trace=runtime.trace, latency_ms=round((time.perf_counter() - clock) * 1000, 3),

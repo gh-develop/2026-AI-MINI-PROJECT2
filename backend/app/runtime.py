@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from threading import Event
 from typing import Any, Callable
 
@@ -53,6 +54,10 @@ class Runtime:
 
     def emit(self, kind: str, **fields: Any) -> None:
         self.trace.append({"seq": len(self.trace) + 1, "kind": kind,
+                           "timestamp": datetime.now(timezone.utc).isoformat(),
+                           "budget_remaining": {"steps": max(0, self.budget.max_steps - self.steps),
+                                                "llm_calls": max(0, self.budget.max_llm_calls - self.llm_calls),
+                                                "tokens": max(0, self.budget.max_tokens - self.tokens - self.reserved)},
                            "elapsed_ms": round((self.clock() - self.started) * 1000, 3), **fields})
 
     def stop(self, reason: str) -> None:
