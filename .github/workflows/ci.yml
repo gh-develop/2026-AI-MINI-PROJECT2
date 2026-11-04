@@ -20,9 +20,6 @@ jobs:
             python -m pip install -r backend/requirements.lock.txt
           fi
           python -m pip install -e './backend[dev]'
-      - name: Record resolved Python dependencies
-        run: |
-          python -m pip freeze | grep -v -E '^(-e |#|vulnguard-ai)' | sed 's/^/LOCKPY|/'
       - name: Backend and evaluation tests
         run: python -m pytest
       - name: Ruff
@@ -67,13 +64,6 @@ jobs:
           else
             npm install --ignore-scripts --no-audit --no-fund
           fi
-      - name: Record npm lockfile
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          for line in Path('frontend/package-lock.json').read_text().splitlines():
-              print('LOCKNPM|' + line)
-          PY
       - name: ESLint
         working-directory: frontend
         run: npm run lint

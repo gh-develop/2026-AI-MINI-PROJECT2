@@ -2,45 +2,139 @@
 
 ## Phase 0 — 원격 전용·DB 제외
 
-2026-11-04 사용자 요청에 따라 FastAPI/React와 평가 준비 체계만 구현한다. 원본 명세의 DB 요구는 docs/phase0-scope.md에 범위 변경으로 기록했다.
+2026-11-04 최신 사용자 요청에 따라 FastAPI/React와 평가 준비 체계만 구현했다. 원본 명세의 PostgreSQL·ORM·마이그레이션·운영 구성은 [범위 결정](phase0-scope.md)에 제외 사유를 기록했다. 원본 명세와 참고자료는 보존했다.
 
-### 구현한 기반
+### 완료 범위와 요구사항 ID
 
-- 기본 health API와 상태 확인 화면. FR-007의 기본 화면 기반만 해당하며 결과 UI 전체는 미완료.
-- FR-011/FR-022: 60개 계획 계약(20/20/10/10), 영역별 스키마, PENDING_REVIEW 및 DRAFT 해시 잠금 파일, 검수 절차.
-- FR-023: manifest 파서·준비 상태 검증·입력 전용 DTO 및 CLI 골격. 실제 탐지 채점·지표 집계는 미구현.
-- FR-024: A/B/C의 명령/출력 골격만 준비. 실제 실험 완료가 아님.
-- 실제 fixture: 0/60. 검수 완료: 0/60. 실제 후보 실행: 0. 실제 골든셋 PASS: 0.
+| 항목 | 이번에 완료한 Phase 0 기반 | 이후 단계에 남은 부분 |
+|---|---|---|
+| 기본 API·화면 / FR-007 일부 | GET /api/v1/health, 실제 API 응답을 확인하는 React/TypeScript 화면 | 저장소 입력·분석·결과 화면 |
+| FR-011·FR-022 일부 | SAST20/SCA20/HARNESS10/GUARDRAIL10의 60개 계획 계약, 영역별 스키마, 검수 절차, DRAFT 해시 잠금 파일 | 실제 fixture·스냅샷·위치 매핑·사람 검수·데이터 동결 |
+| FR-023 일부 | JSONL 파서, 준비 상태 검증, 입력 전용 DTO, 평가 CLI 및 미실행 상태 보고 | 후보 실행·정답 비교·TP/FP/FN/TN·결과/궤적 채점·실측 비용/지연 |
+| FR-024 일부 | A/B/C 명령·보고 형식의 연결 지점 | 동일 조건에서 실제 세 구성 실행·반복 실험 |
 
-### 검증 상태
+**Phase 0의 위 기반을 완료한 것이며, 위 FR 전체나 전체 P0를 완료한 것은 아니다.**
 
-GitHub Actions 실행 전. 명령 정의·기대값은 테스트 결과가 아니다. 원격 실행이 끝나면 실제 명령·성공/실패와 링크를 추가한다.
+### 골든셋의 실제 상태
 
-### 변경 파일
+| 영역 | 계약 수 | 실제 개별 fixture | 검수 완료 | 실제 후보 실행 | 실제 골든셋 PASS |
+|---|---:|---:|---:|---:|---:|
+| SAST | 20 | 0 | 0 | 0 | 0 |
+| SCA | 20 | 0 | 0 | 0 | 0 |
+| HARNESS | 10 | 0 | 0 | 0 | 0 |
+| GUARDRAIL | 10 | 0 | 0 | 0 | 0 |
+| 합계 | 60 | 0 | 0 | 0 | 0 |
 
-backend/app/main.py 및 health 테스트, frontend 기본 화면·계약 테스트, evaluation/schema.py·validation.py·cli.py와 60개 manifest·검수/잠금 자료·테스트, README/환경 예시/기본 검증 명령/CI/범위 문서.
+60개 모두 PENDING_REVIEW, source lock은 DRAFT다. fixture/검수/해시가 없으므로 **60 NOT_READY / 0 PASS**다. 스키마 테스트에서 생성한 임시 fixture와 검수 표시는 실제 60개 검수 자료가 아니다. 실제 탐지 정확도·TRACE·토큰·비용·지연은 미측정이며 null이다.
 
-### 보안·범위
+### 실제 실행한 검증과 결과
 
-- 대상 저장소 수집·실행·수정·PR·배포·외부 AI 전송 기능은 없다.
-- 준비 상태 검증은 파일을 읽고 해시만 계산하며 분석 대상 코드를 실행하지 않는다.
-- 경로 이탈·링크를 거부하고 입력 DTO에서 정답/검수 필드를 제외한다. 향후 분석기의 전체 샌드박스 보장은 아직 아니다.
-- 문서·테스트의 테스트용 식별자는 실제 CVE나 검수 결과로 표시하지 않는다.
-- 로컬에서는 사용자 변경 전 도구 설치 준비물이 만들어졌지만 구현 소스는 만들지 않았다. 원격 전용 지시 이후 개발 변경은 원격 저장소에만 수행한다.
+검증 장소는 GitHub Actions의 Ubuntu runner다. 이 개발 저장소 코드만 검사했으며, 보안 분석 대상 프로젝트의 코드·빌드·테스트를 실행한 것이 아니다.
 
-### 남은 작업
+소스 구현 검증 기준: [실행 41841990028](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41841990028), 커밋 `81692bf06f744f1d7ffc9284ce1a3e48475c4feb`. **backend / frontend 두 job 모두 success**.
 
-실제 fixture·스냅샷·사람 검수·고정 해시, 입력 수집과 SAST/SCA, 하네스·가드레일, 실제 채점과 A/B/C 비교는 이후 단계다. Phase 0 테스트가 통과해도 전체 P0 완료가 아니다.
+| 실제 명령 | 작업 위치 | 결과 |
+|---|---|---|
+| `python -m pytest` | 루트 | 27 passed, 1 라이브러리 deprecation warning |
+| `python -m ruff check backend/app backend/tests evaluation scripts/check_phase0.py` | 루트 | All checks passed |
+| `python -m mypy` | backend | Success: no issues found in 6 source files |
+| `python scripts/check_phase0.py` | 루트 | golden-validate/run/compare 각각 exit=2, PASS=0, NOT_READY=60 확인 |
+| `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000` + HTTP 요청 | 루트 | 실제 서버 부팅 및 health 응답 확인 |
+| `npm ci --ignore-scripts --no-audit --no-fund` | frontend | 설치 완료 |
+| `npm run lint` | frontend | 통과 |
+| `npm run typecheck` | frontend | 통과 |
+| `npm test` | frontend | 3 passed |
+| `npm run build` | frontend | 통과 |
 
-### 첫 원격 검증 — 실행 41841320552
+27개 Python 테스트와 3개 UI 테스트의 성공은 골든셋 60개의 탐지 성공을 뜻하지 않는다. CLI의 exit=2를 성공 코드로 바꾸지 않고, Phase 0에서 예상되는 NOT_READY인지 별도 검사한다. backend/requirements.lock.txt와 frontend/package-lock.json은 실제 원격 설치에서 해결한 의존성을 고정했다.
 
-- python -m pytest: 26 passed / 1 failed. 임시 JSONL 생성의 줄바꿈 누락으로 중복 ID 검사가 아닌 JSON 파싱 오류가 발생했다. 테스트 입력 생성기를 수정한다.
-- npm install: TypeScript 7.0.2와 typescript-eslint 8.72.1의 peer 범위 불일치로 ERESOLVE. 호환되는 TypeScript 5.9.3으로 고정한다.
-- 이후 린트·타입·빌드는 이 실행에서 수행되지 않았다. 재실행 결과를 별도로 기록한다.
+알려진 경고: FastAPI/Starlette TestClient의 httpx 사용에 관한 deprecation warning 1개가 있다. 이번 실행에서 테스트는 통과했다. 전체 브라우저 E2E, 사용자 Windows에서의 설치/실행, 실제 스캐너 격리 및 외부 API/LLM 연동은 실행·검증하지 않았다.
 
-### 두 번째 원격 검증 — 실행 41841599335
+### 실패 이력과 수정
 
-- python -m pytest: 27 passed / 1 라이브러리 deprecation warning.
-- 프런트 npm 설치, ESLint, TypeScript, Vitest(3 passed), production build 통과.
-- Ruff는 문자열 연결·import 포맷 등 5건을 보고했다. 해당 코드를 수정하고 다음 실행에서 재검증한다. mypy/CLI/API boot는 이 실행에서는 아직 수행되지 않았다.
-- 원격에서 해결한 의존성을 requirements.lock.txt/package-lock.json에 고정한다.
+- [첫 실행 41841320552](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41841320552): pytest 26 passed / 1 failed. 임시 JSONL 생성의 줄바꿈 누락으로 중복 ID 검사 전에 JSON 파싱 오류가 발생했다. 테스트 입력 생성기를 수정했다. npm 설치는 TypeScript 7.0.2와 typescript-eslint 8.72.1의 peer 범위 충돌로 실패하여 TypeScript 5.9.3으로 고정했다.
+- [두 번째 실행 41841599335](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41841599335): pytest 27 passed, 프런트 lint/typecheck/3 tests/build 통과. Ruff가 문자열 연결·import 포맷·날짜 처리·startswith·subprocess 인자 관련 5건을 보고했다. 이후 검사는 이 실행에서 건너뛰었다.
+- [세 번째 실행 41841871867](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41841871867): pytest 27 passed와 프런트 검증 통과. 문자열 연결 괄호 수정이 반영되지 않아 Ruff ISC004 1건이 남았다. 해당 줄을 수정했다.
+- [네 번째 실행 41841990028](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41841990028): 모든 필수 job과 단계 통과. 실패한 테스트를 삭제하거나 기대 정답을 실행 결과에 맞춰 변경하지 않았다.
+- 이후 문서에 결과를 기록하고 CI의 임시 의존성 덤프 로그만 제거했다. 해당 커밋의 실행 상태는 [Actions](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions)에서 확인할 수 있다.
+
+### 설계 결정과 보안 제약
+
+- DB 없이 API 생존 확인과 화면을 구성했다. health 정상 응답은 분석 준비 완료를 의미하지 않는다.
+- 평가 스키마·검수 절차를 실제 fixture보다 먼저 구현했다. 정답이 없는 실행을 성공으로 꾸미지 않기 위해 준비 상태와 후보 실행 상태를 구분한다.
+- manifest의 expected/oracle은 평가기 전용이며 build_input은 입력 필드만 반환한다. 실제 분석기에 대한 OS 파일 접근 격리는 이후 단계에서 구현해야 한다.
+- 검증기는 fixture 경로 이탈과 링크를 거부하고 파일을 읽어 해시만 계산한다. 분석 대상 코드를 실행하지 않는다.
+- SCA 합성 공지는 TEST-ADV/TEST-ALIAS로 구분하고 실제 CVE처럼 표시하거나 외부 조회하지 않는다. Log4j 실데이터 계약도 공식 공지 재검증·스냅샷 고정 전이므로 PENDING_REVIEW다.
+- 대상 수집·코드 실행/수정·PR·배포·외부 LLM 전송 기능은 없다. 비밀값이나 사설 코드 원문을 일반 로그/TRACE로 내보내는 기능도 없다.
+- 참고자료의 Runtime/ToolRegistry/Session/Trace/Policy 책임 구분, 결과/궤적 평가 분리, 입력/출력/캐시 사용량과 비용 구분을 향후 하네스 경계에 반영했다. Phase 0에서 하네스 자체를 완성했다고 주장하지 않는다.
+- 사용자 변경 전에 로컬 도구 설치 준비물이 만들어졌으나 구현 소스는 만들지 않았다. 원격 전용 지시 이후 개발 변경은 원격 저장소에만 수행했다.
+- 이 개발 저장소의 main 변경은 사용자의 원격 작업 지시에 따라 진행했다. PR 생성·배포·보안 분석 대상 저장소 변경은 수행하지 않았다.
+
+### 생성·변경 파일 전체
+
+#### 기본 설정
+
+- `.env.example`
+- `.github/workflows/ci.yml`
+- `.gitignore`
+- `AGENTS.md`
+- `Makefile`
+- `README.md`
+- `pytest.ini`
+
+#### 백엔드
+
+- `backend/app/__init__.py`
+- `backend/app/main.py`
+- `backend/pyproject.toml`
+- `backend/requirements.lock.txt`
+- `backend/tests/test_health.py`
+
+#### 프런트엔드
+
+- `frontend/eslint.config.js`
+- `frontend/index.html`
+- `frontend/package-lock.json`
+- `frontend/package.json`
+- `frontend/src/App.test.tsx`
+- `frontend/src/App.tsx`
+- `frontend/src/main.tsx`
+- `frontend/src/style.css`
+- `frontend/src/test-setup.ts`
+- `frontend/tsconfig.json`
+- `frontend/vite.config.ts`
+
+#### 평가 스키마·계약·검증
+
+- `evaluation/__init__.py`
+- `evaluation/cli.py`
+- `evaluation/fixtures/guardrails/README.md`
+- `evaluation/fixtures/harness/README.md`
+- `evaluation/fixtures/sast/README.md`
+- `evaluation/fixtures/sca/README.md`
+- `evaluation/golden/SCHEMA.md`
+- `evaluation/golden/manifest.v1.jsonl`
+- `evaluation/golden/review_log.md`
+- `evaluation/golden/sources.lock.json`
+- `evaluation/results/.gitkeep`
+- `evaluation/schema.py`
+- `evaluation/tests/test_contract.py`
+- `evaluation/validation.py`
+
+#### 실행 보조·문서
+
+- `docs/VULNGUARD_AI_CODEX_DEVELOPMENT_SPEC.md`
+- `docs/api-contract.md`
+- `docs/architecture.md`
+- `docs/dependencies.md`
+- `docs/implementation-progress.md`
+- `docs/phase0-scope.md`
+- `docs/reference-material.md`
+- `scripts/check_phase0.py`
+- `scripts/evaluate.ps1`
+
+### 미구현 항목과 다음 최소 범위
+
+이번 작업은 Phase 0에서 종료한다. 다음 단계는 DB를 추가하지 않고 **읽기 전용 입력 계약과 수집 경계(Phase 1)**부터 구현하는 것이 최소 범위다. 입력 허용 범위·용량·경로·네트워크 검증을 모의 입력으로 확인한 뒤 SAST/SCA 연동으로 진행한다.
+
+실제 fixture·공식 advisory 스냅샷·위치 매핑·검수와 해시 고정, 격리된 스캐너, OSV, 계획 후 실행 하네스의 예산/정지/압축, 도구 권한·승인 게이트·인젝션 차단 실험, 실제 채점 및 A/B/C 비용·지연 비교는 이후 단계 작업이다. 이 범위를 이번 단계에서 앞당겨 구현하지 않았다.
