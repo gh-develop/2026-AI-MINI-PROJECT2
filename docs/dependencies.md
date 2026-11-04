@@ -12,3 +12,7 @@
 공식 문서: [FastAPI 테스트](https://fastapi.tiangolo.com/tutorial/testing/), [Vite 실행 조건](https://vite.dev/guide/).
 
 분석 대상의 의존성 설치나 빌드는 실행하지 않는다. CI 설치는 이 개발 저장소 자체의 도구만 대상으로 한다. 스캐너와 LLM 의존성은 Phase 0에 추가하지 않았다.
+
+## 후속 구현
+
+Semgrep Community Edition 1.183.0 컨테이너를 고정하고 실행 보고서에 실제 이미지 digest와 룰 해시를 기록한다. httpx 0.28.1을 런타임 의존성으로 사용한다. 외부 LLM은 Responses HTTP API로 연결하므로 추가 에이전트 프레임워크/SDK/DB 의존성을 넣지 않았다. .env 예시는 자동 로딩하지 않는다.

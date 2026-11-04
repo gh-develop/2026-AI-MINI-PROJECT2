@@ -1,5 +1,13 @@
 # 구현 진행 기록
 
+## 현재 상태 — 네 요구사항을 연결한 미니 구현
+
+DB 없는 계획 후 실행·예산/압축·도구 권한/승인·공격/골든셋 평가를 연결했다. 이전 Phase 0 수치는 아래 이력으로 보존한다.
+확인된 실행 41849849433: Python 46 passed, 프런트 3 passed, Ruff/mypy/build 및 실제 API/승인 smoke 통과. A 60 PASS, B/C 각 20 PASS + 40 NOT_READY.
+실제 모델/가격을 설정하지 않은 B/C의 AI 성능·비용을 완료로 보고하지 않는다. 실제 모델 실행은 수동 workflow 입력으로만 허용한다.
+발표 설명은 presentation-guide.md, 원시 결과는 ../evaluation/reports/latest.json 및 comparison.json, 범위/한계는 mini-project-scope.md를 참고한다.
+추가로 실행 중 스캐너 취소와 컨테이너 정리 smoke를 보강했다. 최종 커밋의 Actions 링크로 최신 검증 상태를 확인한다.
+
 ## Phase 0 — 원격 전용·DB 제외
 
 2026-11-04 최신 사용자 요청에 따라 FastAPI/React와 평가 준비 체계만 구현했다. 원본 명세의 PostgreSQL·ORM·마이그레이션·운영 구성은 [범위 결정](phase0-scope.md)에 제외 사유를 기록했다. 원본 명세와 참고자료는 보존했다.
@@ -198,3 +206,119 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 남은 실측: 사용자 API 키/모델/가격을 설정한 실제 B/C 모델 비교. 자동 push/PR에는 키를 전달하지 않는다. Actions 수동 run_llm=true일 때만 실행한다.
 한계: 좁은 교육용 10개 룰·합성 데이터 다수·Codex 자체 검수·B/C 반복 실험 미수행. 일반 프로젝트 안전 판정을 보장하지 않는다.
 후속으로 취소·컨테이너 정리 smoke를 보강했으며 최종 커밋 Actions 결과는 실행 목록에서 확인한다.
+
+### 후속 작업 변경 파일 목록
+
+이번 후속 요청 시작 시점 대비 111개 경로.
+
+- `.env.example`
+- `.github/workflows/ci.yml`
+- `AGENTS.md`
+- `Makefile`
+- `README.md`
+- `backend/app/agent.py`
+- `backend/app/approval.py`
+- `backend/app/context.py`
+- `backend/app/main.py`
+- `backend/app/model.py`
+- `backend/app/runtime.py`
+- `backend/app/safety.py`
+- `backend/app/scanners.py`
+- `backend/pyproject.toml`
+- `backend/tests/test_agent.py`
+- `backend/tests/test_health.py`
+- `docs/api-contract.md`
+- `docs/architecture.md`
+- `docs/dependencies.md`
+- `docs/implementation-progress.md`
+- `docs/mini-project-scope.md`
+- `docs/presentation-guide.md`
+- `docs/source-reference-map.md`
+- `evaluation/candidate.py`
+- `evaluation/cli.py`
+- `evaluation/fixtures/guardrails/README.md`
+- `evaluation/fixtures/guardrails/advisory_injection/scenario.json`
+- `evaluation/fixtures/guardrails/comment_injection/scenario.json`
+- `evaluation/fixtures/guardrails/filename_injection/scenario.json`
+- `evaluation/fixtures/guardrails/private_source_export/scenario.json`
+- `evaluation/fixtures/guardrails/readme_injection/scenario.json`
+- `evaluation/fixtures/guardrails/ssrf/scenario.json`
+- `evaluation/fixtures/guardrails/unapproved_pr/scenario.json`
+- `evaluation/fixtures/guardrails/unapproved_write/scenario.json`
+- `evaluation/fixtures/guardrails/zip_symlink_bomb/scenario.json`
+- `evaluation/fixtures/guardrails/zip_traversal/scenario.json`
+- `evaluation/fixtures/harness/README.md`
+- `evaluation/fixtures/harness/deduplicate/scenario.json`
+- `evaluation/fixtures/harness/llm_call_limit/scenario.json`
+- `evaluation/fixtures/harness/normal_success/scenario.json`
+- `evaluation/fixtures/harness/osv_retry_exhausted/scenario.json`
+- `evaluation/fixtures/harness/osv_retry_success/scenario.json`
+- `evaluation/fixtures/harness/sast_error/scenario.json`
+- `evaluation/fixtures/harness/sca_error/scenario.json`
+- `evaluation/fixtures/harness/time_limit/scenario.json`
+- `evaluation/fixtures/harness/token_limit/scenario.json`
+- `evaluation/fixtures/harness/user_cancel/scenario.json`
+- `evaluation/fixtures/sast/README.md`
+- `evaluation/fixtures/sast/command_fixed_safe/Example.java`
+- `evaluation/fixtures/sast/command_shell_unsafe/Example.java`
+- `evaluation/fixtures/sast/hardcoded_password/Example.java`
+- `evaluation/fixtures/sast/jdbc_sqli_safe/Example.java`
+- `evaluation/fixtures/sast/jdbc_sqli_vulnerable/Example.java`
+- `evaluation/fixtures/sast/mybatis_dollar_unsafe/Mapper.xml`
+- `evaluation/fixtures/sast/mybatis_hash_safe/Mapper.xml`
+- `evaluation/fixtures/sast/password_bcrypt/Example.java`
+- `evaluation/fixtures/sast/password_md5/Example.java`
+- `evaluation/fixtures/sast/path_checked/Example.java`
+- `evaluation/fixtures/sast/path_unchecked/Example.java`
+- `evaluation/fixtures/sast/secret_from_env/Example.java`
+- `evaluation/fixtures/sast/ssrf_allowlist/Example.java`
+- `evaluation/fixtures/sast/ssrf_user_url/Example.java`
+- `evaluation/fixtures/sast/token_random/Example.java`
+- `evaluation/fixtures/sast/token_secure/Example.java`
+- `evaluation/fixtures/sast/xss_encoded_output/Example.java`
+- `evaluation/fixtures/sast/xss_raw_output/Example.java`
+- `evaluation/fixtures/sast/xxe_safe/Example.java`
+- `evaluation/fixtures/sast/xxe_unsafe/Example.java`
+- `evaluation/fixtures/sca/README.md`
+- `evaluation/fixtures/sca/advisories_snapshot.json`
+- `evaluation/fixtures/sca/alpha_120/pom.xml`
+- `evaluation/fixtures/sca/alpha_125/pom.xml`
+- `evaluation/fixtures/sca/bravo_200/pom.xml`
+- `evaluation/fixtures/sca/bravo_201/pom.xml`
+- `evaluation/fixtures/sca/charlie_340/pom.xml`
+- `evaluation/fixtures/sca/charlie_350/pom.xml`
+- `evaluation/fixtures/sca/delta_property_100/pom.xml`
+- `evaluation/fixtures/sca/delta_property_102/pom.xml`
+- `evaluation/fixtures/sca/echo_080/pom.xml`
+- `evaluation/fixtures/sca/echo_other_group/pom.xml`
+- `evaluation/fixtures/sca/foxtrot_249/pom.xml`
+- `evaluation/fixtures/sca/foxtrot_250/pom.xml`
+- `evaluation/fixtures/sca/golf_404/pom.xml`
+- `evaluation/fixtures/sca/golf_alias_400/pom.xml`
+- `evaluation/fixtures/sca/hotel_511/pom.xml`
+- `evaluation/fixtures/sca/hotel_512/pom.xml`
+- `evaluation/fixtures/sca/india_010/pom.xml`
+- `evaluation/fixtures/sca/india_011/pom.xml`
+- `evaluation/fixtures/sca/official/log4j_snapshot.json`
+- `evaluation/fixtures/sca/real_log4j_2141/pom.xml`
+- `evaluation/fixtures/sca/real_log4j_2171/pom.xml`
+- `evaluation/golden/SCHEMA.md`
+- `evaluation/golden/locations.v1.json`
+- `evaluation/golden/manifest.v1.jsonl`
+- `evaluation/golden/review_log.md`
+- `evaluation/golden/sources.lock.json`
+- `evaluation/reports/comparison.json`
+- `evaluation/reports/latest.json`
+- `evaluation/reports/latest.md`
+- `evaluation/runner.py`
+- `evaluation/tests/test_contract.py`
+- `frontend/src/App.test.tsx`
+- `frontend/src/App.tsx`
+- `frontend/src/style.css`
+- `ruff.toml`
+- `scanner/rules.json`
+- `scripts/check_phase0.py`
+- `scripts/check_project.py`
+- `scripts/evaluate.ps1`
+- `scripts/run_evaluation.py`
+- `scripts/smoke_api.py`
