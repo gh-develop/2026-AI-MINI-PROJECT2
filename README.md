@@ -131,3 +131,8 @@ OPENAI_API_KEY가 비어 있으면 실제 AI 호출은 없다. .env.example은 �
 TRACE에는 purpose, requested_model, provider가 반환한 model, 일반/캐시 입력·출력·비용을 기록한다. 비교 보고서의 models에는 plan/review 모델을 각각 남긴다. 과거 평가 보고서는 당시 측정값이므로 변경하지 않는다.
 
 공식 모델 문서: [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4), [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini), [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5).
+
+
+## 로컬에서 셀별로 시연하고 결과 비교하기
+
+[로컬 시연 안내](docs/local-demo.md)를 따라 [실습 노트북](notebooks/local_demo.ipynb)을 연다. 기본 실행은 키 없이 공개 소스/정책 테스트를 수행한다. 실제 AI 시연은 직접 선택할 때만 호출한다. GitHub artifact의 기준 report.json과 새 결과를 비교하고 설명자료 사본을 편집할 수 있다. 주피터 경로에는 Node/React/DB가 필요 없다.

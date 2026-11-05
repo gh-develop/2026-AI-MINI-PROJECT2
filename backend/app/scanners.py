@@ -187,7 +187,17 @@ def sca(
         if dep["status"] != "RESOLVED":
             continue
         if snapshot is not None:
-            tool = "advisory.mock_lookup" if dep["package"].startswith("org.vulnguard.fixture:") else "osv.snapshot_lookup"
+            # 혼합 스냅샷의 음성 대조군도 TEST 공지 조회로 기록한다.
+            official_package = any(
+                not item["id"].startswith("TEST-ADV-")
+                and any(row["package"]["ecosystem"] == dep["ecosystem"]
+                        and row["package"]["name"] == dep["package"]
+                        for row in item["affected"])
+                for item in snapshot["advisories"])
+            has_test_data = any(item["id"].startswith("TEST-ADV-")
+                                for item in snapshot["advisories"])
+            tool = ("advisory.mock_lookup" if has_test_data and not official_package
+                    else "osv.snapshot_lookup")
             hits = runtime.call(tool, lambda: snapshot_lookup(dep, snapshot), stage="S05")
         else:
             raw = runtime.retry("osv.query", lambda: query(dep, min(10, runtime.remaining())),

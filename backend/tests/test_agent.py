@@ -246,3 +246,14 @@ def test_global_deadline_stops_a_slow_provider(monkeypatch) -> None:
     assert str(caught.value) in ("LLM_USAGE_UNCERTAIN", "TIME_LIMIT")
     assert runtime.clock() - runtime.started < 0.5
     assert runtime.usage_uncertain
+
+
+def test_synthetic_negative_package_still_uses_mock_lookup() -> None:
+    from app.scanners import sca
+
+    snapshot = json.loads((ROOT / "sca/advisories_snapshot.json").read_text(encoding="utf-8"))
+    runtime = Runtime()
+    dependency = {"status": "RESOLVED", "ecosystem": "Maven", "package": "other.group:echo",
+                  "version": "0.8.0", "file": "pom.xml"}
+    assert sca([dependency], runtime, snapshot) == []
+    assert [e["tool"] for e in runtime.trace if e["kind"] == "tool"] == ["advisory.mock_lookup"]

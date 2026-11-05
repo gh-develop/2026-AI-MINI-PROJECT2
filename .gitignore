@@ -16,3 +16,5 @@ evaluation/results/*
 !evaluation/results/.gitkeep
 
 demo/results/
+
+.ipynb_checkpoints/

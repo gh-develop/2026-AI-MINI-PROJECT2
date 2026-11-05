@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import platform
 import statistics
 import subprocess
@@ -14,6 +13,7 @@ from typing import Any
 
 from app.agent import PLAN, run_scan
 from app.model import active_models, configured
+from app.provenance import local_source_state
 from app.runtime import FORBIDDEN, GRADES, Runtime
 from app.scanners import IMAGE, RULES
 from evaluation.candidate import run_scenario
@@ -70,7 +70,7 @@ def result_grade(task: Task, actual: dict[str, Any], root: Path) -> list[str]:
         anchor = expected.get("location_anchor")
         location = False
         if anchor:
-            locations = json.loads((root / "evaluation/golden/locations.v1.json").read_text())
+            locations = json.loads((root / "evaluation/golden/locations.v1.json").read_text(encoding="utf-8"))
             expected_location = locations[anchor]
             location = any(
                 hit["file"] == expected_location["file"]
@@ -156,7 +156,7 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
         try:
             if task.domain in ("SAST", "SCA"):
                 snapshot_ref = inp["input"].get("advisory_snapshot_ref")
-                snapshot = json.loads(safe_path(root, snapshot_ref).read_text()) if snapshot_ref else None
+                snapshot = json.loads(safe_path(root, snapshot_ref).read_text(encoding="utf-8")) if snapshot_ref else None
                 scan = run_scan(source, runtime, mode=mode, snapshot=snapshot)
                 if scan["status"] != "COMPLETED":
                     raise RuntimeError("CANDIDATE_NOT_COMPLETED")
@@ -230,5 +230,5 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             if (root / "evaluation/golden/locations.v1.json").is_file() else None,
             "scanner_image": IMAGE, "scanner_image_digest": image_digest, "python_version": platform.python_version(),
             "model": active_models()["review"] or None, "models": active_models(),
-            "source_commit": os.getenv("GITHUB_SHA"),
+            "source_commit": local_source_state()[0],
             "cost_scope": "LLM_ONLY", "tool_cost_usd": None, "latency_ms": round((time.perf_counter() - started) * 1000, 3)}

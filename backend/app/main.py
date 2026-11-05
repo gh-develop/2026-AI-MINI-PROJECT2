@@ -102,7 +102,7 @@ def worker(scan_id: str, request: ScanRequest, runtime: Runtime) -> None:
         with tempfile.TemporaryDirectory(prefix="vulnguard-") as folder:
             if request.sample:
                 source = ROOT / SAMPLES[request.sample][1]
-                snapshot = json.loads((ROOT / "evaluation/fixtures/sca/advisories_snapshot.json").read_text())
+                snapshot = json.loads((ROOT / "evaluation/fixtures/sca/advisories_snapshot.json").read_text(encoding="utf-8"))
             else:
                 source = Path(folder)
                 assert request.zip_base64 is not None
