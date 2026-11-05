@@ -75,6 +75,7 @@ docker compose up --build --force-recreate --wait --wait-timeout 180
 - 앱이 unhealthy이거나 분석이 실패하면 `docker compose logs app scanner-image`로 확인한다. 키가 설정된 환경에서는 `docker compose config`의 전체 출력을 공유하지 않는다.
 - 이 구성은 신뢰하는 개발 저장소를 로컬에서 실행하기 위한 것이다. 앱이 스캐너 컨테이너를 생성하기 위해 Docker 소켓에 접근하므로 Docker daemon 권한을 가진다. 포트는 `127.0.0.1`에만 바인딩하며 공개 서버 배포용으로 사용하지 않는다.
 - 분석 대상에는 Docker 소켓을 전달하지 않는다. 이번 입력과 규칙만 별도 볼륨 하위 경로로 읽기 전용 공유하고, Semgrep의 비루트·네트워크 차단·읽기 전용 루트·CPU/메모리/PID 제한을 유지한다. 정상/오류 종료 시 입력 복사본을 정리한다. 강제 전원 종료 후 남은 입력은 `docker compose down --volumes`로 삭제한다.
+- 이전 Windows 체크아웃에 CRLF 파일이 남아 골든셋 해시가 불일치하면, 작업물을 보존하고 새 폴더에 다시 clone한다. `.gitattributes`가 새 체크아웃의 LF를 고정한다. 기대 정답이나 해시를 실행 결과에 맞춰 바꾸지 않는다.
 - Linux에서 Docker 소켓이 기본 위치와 다르면 `.env`의 `DOCKER_SOCKET_PATH`로 실제 소켓 경로를 지정할 수 있다.
 
 직접 Python/Node를 설치해 개발하거나 주피터 노트북을 실행하는 방법은 [수동 개발 환경](docs/manual-development.md)과 [로컬 시연 안내](docs/local-demo.md)를 참고한다.
