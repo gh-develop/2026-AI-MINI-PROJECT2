@@ -355,3 +355,14 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 - 역할별 model HTTP payload, purpose/requested_model/provider model TRACE, 모델별 단가 정산, 단가 미지정 null, 기존 단일 모델 호환을 모의 HTTP로 확인했다.
 
 남은 확인은 실제 OPENAI_API_KEY Secret을 사용하는 수동 유료 B/C 실행과 해당 API 계정의 모델 사용 권한이다. 제공된 메시지의 키 값은 빈 문자열이므로 실제 모델 호출을 완료했다고 보고하지 않는다.
+
+## 2026-11-05 — 최종 시연·설명자료 기준 확정
+
+사용자 결정: 사전 시연 결과를 발표자료의 기준으로 고정하고, 당일 실시간 실행은 별도 기록/참고 설명으로 처리한다.
+- 생성 파일: docs/final-demo-plan.md, docs/demo-source-selection.json.
+- 관련 범위: 요구사항 1.1~4.3의 증거 목록, FR-011/022/023/024 평가·발표 수용 기준 정리.
+- 실제 확인: OWASP BenchmarkJava README/LICENSE/expectedresults-1.2.csv와 6개 Java 소스 파일을 commit 0119da404a3418bc337beb529b72ae755f018f97에서 읽었다.
+- 사례 선택: CWE-89/22/79 각각 CSV의 첫 true/false. 실행 결과를 보지 않고 6개를 사전 선택했다. 정답표는 평가기 전용이다.
+- baseline/live 실행 분리, 보관할 TRACE/입력·설정 해시/실측 사용량, 자료 생성 시점과 기존 미충족 수정 순서를 명세했다.
+- 이번 변경은 문서·선정 메타데이터만이며 실행 코드는 변경하지 않았다. 새 테스트나 실제 공개 소스/LLM 사전 시연은 실행하지 않았다.
+- 실제 수치/결과는 미실행 상태로 유지했다. 기존 내부 골든셋 60개와 과거 평가 결과는 변경하지 않았다.
