@@ -112,7 +112,8 @@ def test_approved_missing_fixture_stays_not_ready(tmp_path: Path) -> None:
 
 
 def test_ready_fixture_does_not_fake_a_candidate_execution(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    for name in ("OPENAI_MODEL", "OPENAI_DEFAULT_MODEL", "OPENAI_LOWER_MODEL", "OPENAI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     write_case(tmp_path, approved=True)
     tasks, result = validate_manifest(tmp_path, require_full=False)
     assert result["ready_for_evaluation"] is True
@@ -194,7 +195,8 @@ def test_cli_validates_ready_data_without_claiming_detection(capsys) -> None:
 
 
 def test_compare_without_key_keeps_model_tasks_not_ready(tmp_path: Path, capsys, monkeypatch) -> None:
-    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    for name in ("OPENAI_MODEL", "OPENAI_DEFAULT_MODEL", "OPENAI_LOWER_MODEL", "OPENAI_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     output = tmp_path / "comparison.json"
     monkeypatch.setattr("evaluation.cli.run_suite", lambda root, tasks, readiness, mode:
                         run_suite(root, tasks, readiness, "B"))

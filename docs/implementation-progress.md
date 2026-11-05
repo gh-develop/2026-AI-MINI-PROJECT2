@@ -340,3 +340,5 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 
 보안: 실제 키 값은 제공받거나 기록하지 않았다. 자동 push/PR에 키를 전달하지 않고, 유료 모델 실행은 기존 수동 run_llm 입력을 유지한다. 분석 대상 변경/PR/배포는 없다.
 이번 변경의 실제 검증 결과는 GitHub Actions 실행 후 아래에 추가한다. 실제 OpenAI 계정의 모델 권한과 유료 호출은 아직 확인하지 않았다.
+
+회귀 테스트의 기존 단일 모델 환경 격리도 새 DEFAULT/LOWER 변수에 맞췄다. 테스트 실행자의 실제 API 키·모델 환경이 있더라도 미설정 검사에서 실계정 요청이 발생하지 않게 한다. 수정 파일: evaluation/tests/test_contract.py, backend/tests/test_agent.py.

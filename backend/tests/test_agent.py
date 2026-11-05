@@ -163,6 +163,8 @@ def test_provider_usage_and_cached_cost_are_accounted_without_live_network(monke
     from app.model import OpenAIModel
 
     monkeypatch.setenv("OPENAI_API_KEY", "TEST_ONLY_NOT_REAL")
+    for name in ("OPENAI_DEFAULT_MODEL", "OPENAI_LOWER_MODEL", "LLM_PRICES_JSON"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("OPENAI_MODEL", "unit-test-model")
     monkeypatch.setenv("LLM_INPUT_USD_PER_M", "2")
     monkeypatch.setenv("LLM_CACHED_USD_PER_M", "0.2")
