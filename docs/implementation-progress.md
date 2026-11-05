@@ -507,3 +507,17 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 - 실제 모델 호출과 분석 대상 코드 실행은 수행하지 않았다. 원격 main의 과거 두 문서 커밋에서 전체 소스가 누락된 상태임을 확인했다. 현재 전체 소스와 기존 원격 이력을 보존하는 복구 병합으로 통합하며 강제 푸시는 사용하지 않는다.
 
 다음 최소 확인: 커밋·푸시 후 원격 main의 전체 소스 트리와 GitHub Actions 실행 상태 확인. 유료 모델을 이용한 실제 성능 측정은 별도 작업이다.
+
+## 2026-11-06 — 원격 소스 복구 및 운영체제별 회귀 수정
+
+사용자 승인에 따라 변경을 커밋하고 main에 일반 푸시했다. 구현 커밋 7ef257e와 복구 병합 0f13b8a는 기존 원격 이력을 유지한다. 복구 후 원격 트리의 177개 파일과 backend/frontend/scanner/평가 데이터/Compose 파일의 존재를 확인했다. .env·사용자 데이터·가상환경·IDE 설정은 포함하지 않았다.
+
+첫 GitHub Actions 실행에서 프런트엔드와 Compose AMD64/ARM64 검증은 통과했으나 다음 두 오류가 발견되어 후속 수정했다. 관련 요구사항은 FR-003(SAST), FR-007(결과 UI), FR-010(읽기 전용 격리), FR-012(코드 근거 보고)의 기존 구현이다.
+
+- Windows 러너의 임시 경로가 짧은 이름(RUNNER~1)과 긴 이름으로 혼용되어 업로드 파일 조회 시 relative_to가 실패했다. backend/app/main.py의 프로젝트 소스와 backend/app/finding_context.py의 근거 조회 루트를 resolve로 통일했다.
+- Linux 수동 실행의 ZIP 임시 폴더는 0700이므로 비루트 Semgrep가 읽지 못했다. backend/app/scanner_input.py는 볼륨/직접 마운트 모두 현재 입력과 규칙만 임시 복사하고, 복사본 디렉터리 0755·파일 0644 및 읽기 전용 마운트를 적용한다. 원본 권한은 변경하지 않고 종료 시 복사본을 삭제한다. 기존 비루트/네트워크 차단/자원 제한은 유지한다.
+- backend/tests/test_finding_context.py와 test_scanner_input.py에 상대 경로 정규화, 원본 권한 보존, 복사본 권한 및 정리 회귀 검증을 추가했다. 골든 정답과 분석 대상 코드는 변경하지 않았다.
+
+후속 로컬 검증: .venv/Scripts/python.exe scripts/check_project.py에서 pytest 95 passed / Windows symlink 권한 1 skipped, Ruff 및 mypy(19개 파일) 통과. scripts/smoke_api.py에서 실제 API·격리 Semgrep로 안전/취약/ZIP 입력, 단일 에이전트 호출 순서, 내보내기 승인 및 검사 취소/컨테이너 정리를 확인했다. 모델은 테스트 대역이며 실제 모델 성능이나 비용 검증이 아니다. 기존 Starlette/httpx deprecation 경고는 남아 있다.
+
+다음 최소 확인: 후속 커밋에 대한 GitHub Actions의 운영체제별 Python·Compose·API smoke 결과 확인. 실제 모델 성능 평가는 이번 범위에 포함하지 않는다.

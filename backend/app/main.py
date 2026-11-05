@@ -56,10 +56,10 @@ def project_source(project_id: str) -> Iterator[Path]:
     store = project_store()
     project = store.project(project_id)
     if project["sample"]:
-        yield ROOT / DEFAULTS[project["sample"]]["path"]
+        yield (ROOT / DEFAULTS[project["sample"]]["path"]).resolve()
     else:
         with tempfile.TemporaryDirectory(prefix="patchlens-") as folder:
-            source = Path(folder)
+            source = Path(folder).resolve()
             extract_zip(store.source(project_id), source)
             yield source
 
