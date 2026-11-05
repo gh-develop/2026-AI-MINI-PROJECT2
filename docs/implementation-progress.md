@@ -379,12 +379,18 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 - UI: 고정 사전 시연과 현재 실행을 별도 표시. 아직 사전 실행 수치를 생성하지 않았다.
 
 
-## 2026-11-05 로컬 노트북 재시연 지원 — 검증 진행 중
+## 2026-11-05 로컬 노트북 재시연 지원 — 기본 경로 검증 완료
 
 - 범위: FR-008/009/010/011/012/022/023의 기존 기능을 로컬 셀에서 실행·관찰하고 사전 시연 JSON과 대조하는 경로를 추가했다. DB/서비스 배포/대상 소스 실행은 추가하지 않았다.
 - 변경: notebooks/local_demo.ipynb, notebooks/requirements.txt, docs/local-demo.md, demo/compare.py, demo/record.py, backend/app/provenance.py, evaluation/runner.py, backend/app/main.py, backend/app/scanners.py, backend/tests/test_agent.py, evaluation/tests/test_local_demo.py, scripts/check_notebook.py, scripts/check_project.py, .github/workflows/ci.yml, README.md, .gitignore.
 - 기본 노트북은 실제 A 공개 소스 분석과 모의 정책 20개만 수행한다. 실제 AI는 명시적으로 켜는 셀에서 기존 demo.record를 별도 프로세스로 실행한다. 키는 숨김 입력/커널 환경만 사용하며 GitHub Secret을 로컬로 가져오지 않는다.
 - 코드 commit/작업 파일 변경 여부/입력·규칙 해시/모델/단가를 함께 비교한다. 유료 호출 전에 회귀 결과와 코드/규칙 일치를 검사한다. 결과 JSON은 보존하고 발표 설명은 별도 Markdown 사본을 편집한다.
 - 기존 f99b06f의 실제 CI 확인: pytest 67 passed, Ruff/mypy 성공, 프론트엔드 성공, API smoke 성공. A는 59 PASS/1 FAIL(SCA-012 궤적), B/C는 각각 20 PASS/40 NOT_READY. 실패 원인은 혼합 스냅샷의 음성 대조군을 공식 조회로 기록한 것이며, 기대 정답은 유지하고 조회 기록 분류를 수정했다.
-- 이번 변경의 실제 검증: 새 커밋의 GitHub Actions에서 수행 예정. 아직 성공으로 표시하지 않는다.
+- 실제 검증 코드 commit: 1bab7c8929f39b22afc0e38c20d1f2b2a540fbcb. [Actions 41995393104](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41995393104) backend/frontend 모두 성공.
+  - python scripts/check_project.py: pytest 72 passed/기존 httpx 관련 warning 1개, Ruff 성공, mypy 16개 파일 성공.
+  - python scripts/smoke_api.py: 실제 API/격리 스캐너/승인 거절/티켓 재사용 차단/승인 다운로드/취소·컨테이너 정리 통과.
+  - python scripts/check_notebook.py: 배포 노트북을 실제 Python 커널에서 실행 성공. 공개 6개 A 검사 및 모의 정책 20개 수행. 유료 AI 플래그는 기본 False. 실행된 노트북은 evaluation-report artifact에 보관한다.
+  - python -m scripts.run_evaluation: A=60 PASS/0 FAIL, B/C=각 20 PASS/40 NOT_READY. 실제 PROVIDER usage 이벤트 0개. fault 테스트의 fake 예약 횟수를 실모델 호출로 계산하지 않았다. SAST 내부 20개 TP10/FP0/FN0/TN10이며 공개 6개 전체 성능이나 실제 AI 성능을 의미하지 않는다.
+  - frontend의 npm run lint, npm run typecheck, npm test(3 passed), npm run build 모두 성공.
+- 다음 최소 작업: 사용자가 노트북의 고정 60개 평가를 수행한 뒤 실제 AI 시연을 선택하거나 GitHub Record presentation demo를 실행하고, 성공한 report.json을 기준 파일로 지정한다. 실제 AI 실패 시 이미 발생한 usage/TRACE를 attempts.json에 보존하며 재시도 전에 원인을 확인한다.
 - 미완료: Windows 사용자 PC에서 실행 확인, 실제 유료 사전 시연 성공 및 측정 자료 확보. 기본 노트북 CI는 Linux 커널에서 수행하며 Windows 실기기 검증과 구분한다.
