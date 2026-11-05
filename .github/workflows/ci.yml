@@ -32,7 +32,13 @@ jobs:
       - name: Evaluate fixed golden tasks
         env:
           OPENAI_API_KEY: ${{ github.event_name == 'workflow_dispatch' && inputs.run_llm && secrets.OPENAI_API_KEY || '' }}
+          OPENAI_DEFAULT_MODEL: ${{ vars.OPENAI_DEFAULT_MODEL || vars.OPENAI_MODEL || 'gpt-5.4' }}
+          OPENAI_LOWER_MODEL: ${{ vars.OPENAI_LOWER_MODEL || vars.OPENAI_MODEL || 'gpt-5.4-mini' }}
+          OPENAI_REASONING_MODEL: ${{ vars.OPENAI_REASONING_MODEL || 'gpt-5.5' }}
+          OPENAI_EMBEDDING_MODEL: ${{ vars.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small' }}
+          OPENAI_JUDGE_MODEL: ${{ vars.OPENAI_JUDGE_MODEL || 'gpt-5.5' }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          LLM_PRICES_JSON: ${{ vars.LLM_PRICES_JSON }}
           LLM_INPUT_USD_PER_M: ${{ vars.LLM_INPUT_USD_PER_M }}
           LLM_CACHED_USD_PER_M: ${{ vars.LLM_CACHED_USD_PER_M }}
           LLM_OUTPUT_USD_PER_M: ${{ vars.LLM_OUTPUT_USD_PER_M }}

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from app.agent import PLAN, review
-from app.model import OpenAIModel, configured
+from app.model import OpenAIModel, active_models, configured
 from app.runtime import Runtime, ToolFailure
 from app.scanners import IMAGE, RULES, semgrep
 from evaluation.candidate import run_sca_input, run_scenario
@@ -139,7 +139,7 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             row["reason_codes"] = ready[task.task_id]["reason_codes"]
             rows.append(row)
             continue
-        if task.domain in ("SAST", "SCA") and mode != "A" and not configured():
+        if task.domain in ("SAST", "SCA") and mode != "A" and not configured(mode):
             row["reason_codes"] = ["LLM_NOT_CONFIGURED"]
             rows.append(row)
             continue
@@ -207,5 +207,6 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             "locations_sha256": hashlib.sha256((root / "evaluation/golden/locations.v1.json").read_bytes()).hexdigest()
             if (root / "evaluation/golden/locations.v1.json").is_file() else None,
             "scanner_image": IMAGE, "scanner_image_digest": image_digest, "python_version": platform.python_version(),
-            "model": os.getenv("OPENAI_MODEL"), "source_commit": os.getenv("GITHUB_SHA"),
+            "model": active_models()["review"] or None, "models": active_models(),
+            "source_commit": os.getenv("GITHUB_SHA"),
             "cost_scope": "LLM_ONLY", "tool_cost_usd": None, "latency_ms": round((time.perf_counter() - started) * 1000, 3)}

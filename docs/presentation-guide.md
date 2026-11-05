@@ -63,3 +63,10 @@ A/B/C는 같은 fixture·룰·Semgrep 버전·고정 스냅샷을 사용한다. 
 4. 평가 표에서 60개 결과/궤적/지연, JSON에서 TRACE 확인.
 5. HNS-006/007/008과 GRD-001/005/007 사례의 고정 정답과 실제 기록을 비교.
 6. 실제 LLM 미실행 범위와 교육용 룰·자체 검수의 한계를 설명.
+
+
+## 사용자 모델 설정 반영 (2026-11-05)
+
+C의 계획은 OPENAI_DEFAULT_MODEL=gpt-5.4, B/C의 검토는 OPENAI_LOWER_MODEL=gpt-5.4-mini로 분리한다. B/C가 같은 검토 모델을 사용하므로 계획 단계의 추가 호출/시간/비용을 비교하기 쉽다.
+REASONING/JUDGE=gpt-5.5와 EMBEDDING=text-embedding-3-small은 예약 변수이며 현재 자동 호출하지 않는다. 고정 정답 채점에 LLM judge나 임베딩을 추가하지 않는다.
+LLM_PRICES_JSON으로 모델별 단가를 전달하며, 모르는 비용은 null이다. 기존 보고서는 당시 구성/측정값으로 보존한다.

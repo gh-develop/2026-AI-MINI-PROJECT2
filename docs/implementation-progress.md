@@ -324,3 +324,19 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 - `scripts/smoke_api.py`
 
 평가 화면에 보관 보고서의 측정 구성(A)을 명시하여 현재 선택한 분석 구성이나 B/C의 실제 모델 평가와 혼동하지 않게 했다.
+
+
+## 2026-11-05 — 사용자 모델 환경변수 반영
+
+관련 요구사항: FR-008(계획/검토 모델 선택), FR-009(기존 호출/토큰 예산 유지), FR-011·FR-024(모델별 TRACE/비용/비교 메타데이터).
+
+변경 예정/구현:
+- backend/app/model.py: plan→OPENAI_DEFAULT_MODEL, review→OPENAI_LOWER_MODEL. 검토 모델 미지정 시 DEFAULT, 기존 OPENAI_MODEL fallback 유지. B/C 준비 상태를 모드별로 확인한다.
+- backend/app/agent.py, evaluation/runner.py: 모드별 준비 검사와 plan/review 모델 재현 메타데이터.
+- .env.example, .github/workflows/ci.yml: 사용자 모델 변수 5개와 단일 API 키 구조. REASONING/EMBEDDING/JUDGE는 현재 사용하지 않는 예약 설정이다.
+- 모델별 LLM_PRICES_JSON으로 일반/캐시/출력 비용을 구분한다. 서로 다른 모델에 전역 단가를 공유하지 않는다.
+- backend/tests/test_model_config.py: 실제 네트워크 없는 HTTP 모의 검사, 모델 우선순위/호환/미설정/역할별 비용/키 비노출 회귀 검사.
+- README.md, docs/presentation-guide.md: 환경변수/GitHub 설정/모델 역할/검증 한계 설명.
+
+보안: 실제 키 값은 제공받거나 기록하지 않았다. 자동 push/PR에 키를 전달하지 않고, 유료 모델 실행은 기존 수동 run_llm 입력을 유지한다. 분석 대상 변경/PR/배포는 없다.
+이번 변경의 실제 검증 결과는 GitHub Actions 실행 후 아래에 추가한다. 실제 OpenAI 계정의 모델 권한과 유료 호출은 아직 확인하지 않았다.

@@ -44,7 +44,7 @@ npm run dev
 UI http://127.0.0.1:5173 · API http://127.0.0.1:8000/docs. Ctrl+C로 종료.
 Linux/macOS에서는 python3 -m venv .venv와 .venv/bin/python을 사용한다.
 
-기본 A 모드는 키 없이 실제 Semgrep + 고정 예제 SCA 또는 OSV로 분석한다. C 모드의 실제 AI 실행은 환경에 OPENAI_API_KEY와 OPENAI_MODEL을 설정해야 한다. .env.example은 설명용이며 자동 로드하지 않는다. PowerShell의 $env:변수명 / Linux export로 설정한다. 키는 저장소나 입력창에 넣지 않는다.
+기본 A 모드는 키 없이 실제 Semgrep + 고정 예제 SCA 또는 OSV로 분석한다. C 모드의 실제 AI 실행은 환경에 OPENAI_API_KEY, OPENAI_DEFAULT_MODEL, OPENAI_LOWER_MODEL을 설정해야 한다. .env.example은 설명용이며 자동 로드하지 않는다. PowerShell의 $env:변수명 / Linux export로 설정한다. 키는 저장소나 입력창에 넣지 않는다.
 
 ## 화면에서 확인할 순서
 
@@ -106,6 +106,28 @@ npm run build
 
 ## 원격에서 실제 B/C 모델 평가
 
-GitHub 저장소 Settings에서 Secret OPENAI_API_KEY, Variable OPENAI_MODEL 및 위 3개 가격 변수를 설정한다. 키는 코드나 채팅으로 전달하지 않는다.
+GitHub 저장소 Settings에서 Secret OPENAI_API_KEY를 설정한다. 모델 Variables는 OPENAI_DEFAULT_MODEL=gpt-5.4, OPENAI_LOWER_MODEL=gpt-5.4-mini를 사용하며 미설정 시 workflow가 이 값을 기본으로 전달한다. 비용 계산에는 모델별 LLM_PRICES_JSON을 선택적으로 설정한다. 키는 코드나 채팅으로 전달하지 않는다.
 Actions → Mini project checks → Run workflow → run_llm=true를 명시적으로 선택할 때만 실제 유료 호출을 허용한다. 자동 push/PR 검증에는 키를 전달하지 않는다.
 B/C 합계 최대 160회 모델 호출, 각 탐지 태스크당 30,000토큰/120초 상한이다. 모델/가격에 따라 비용이 달라진다. 실제 모델 비교는 1회 실행이며 반복 실험은 별도다.
+
+
+## 사용자 모델 변수 구성 (2026-11-05)
+
+| 변수 | 설정 값 | 현재 역할 |
+|---|---|---|
+| OPENAI_DEFAULT_MODEL | gpt-5.4 | C의 계획 수립 |
+| OPENAI_LOWER_MODEL | gpt-5.4-mini | B/C의 근거 검토와 재검토 |
+| OPENAI_REASONING_MODEL | gpt-5.5 | 예약 설정, 현재 호출 없음 |
+| OPENAI_EMBEDDING_MODEL | text-embedding-3-small | 예약 설정, 현재 임베딩/RAG 없음 |
+| OPENAI_JUDGE_MODEL | gpt-5.5 | 예약 설정, 골든셋은 고정 정답으로 결정론적 채점 |
+
+API 키는 모델별로 따로 저장하지 않고 OPENAI_API_KEY 하나를 요청 인증에 사용한다. 모델별 실제 사용 권한은 해당 API 계정에 따라 다르며 이 변경에서 실계정 호출은 하지 않았다.
+OPENAI_API_KEY가 비어 있으면 실제 AI 호출은 없다. .env.example은 변수 예시이며 자동 로드하지 않는다. 앱은 실행 환경변수를 읽는다.
+
+계획은 DEFAULT → 기존 OPENAI_MODEL 순서로 선택한다. 검토는 LOWER → DEFAULT → 기존 OPENAI_MODEL 순서다. 따라서 기존 단일 모델 설정도 사용할 수 있다. LOWER만 있으면 B는 준비되지만, 계획 모델 없는 C는 미준비다.
+
+비용은 선택한 요청 모델별로 계산한다. LLM_PRICES_JSON은 각 모델명을 키로 하고 input/cached/output에 공식 USD/100만 토큰 단가를 숫자로 지정하는 JSON 객체다. 형식은 .env.example의 주석을 확인한다. 가격을 모르면 비워 두어 비용 null을 유지한다.
+기존 전역 단가 3개는 활성 모델이 하나일 때만 적용한다. 서로 다른 모델에 같은 단가를 무조건 적용하지 않는다.
+TRACE에는 purpose, requested_model, provider가 반환한 model, 일반/캐시 입력·출력·비용을 기록한다. 비교 보고서의 models에는 plan/review 모델을 각각 남긴다. 과거 평가 보고서는 당시 측정값이므로 변경하지 않는다.
+
+공식 모델 문서: [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4), [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini), [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5).

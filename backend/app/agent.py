@@ -123,7 +123,7 @@ def run_scan(
         runtime.call("context.compact", lambda: compact(findings), stage="S06")
         stages.append("S06")
         if mode != "A":
-            if model is None and not configured():
+            if model is None and not configured(mode):
                 partial = True
                 failures.append("LLM_NOT_CONFIGURED")
                 runtime.emit("llm_skipped", reason="LLM_NOT_CONFIGURED", stage="S07")

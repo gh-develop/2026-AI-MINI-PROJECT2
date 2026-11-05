@@ -20,28 +20,73 @@ INSTRUCTIONS = (
 )
 
 
+def env_value(name: str) -> str:
+    return os.getenv(name, "").strip()
+
+
+def model_for(purpose: str) -> str:
+    """새 역할별 변수 우선. 기존 OPENAI_MODEL은 호환용 fallback."""
+    default = env_value("OPENAI_DEFAULT_MODEL") or env_value("OPENAI_MODEL")
+    if purpose == "plan":
+        return default
+    if purpose == "review":
+        return env_value("OPENAI_LOWER_MODEL") or default
+    raise ToolFailure("UNSUPPORTED_MODEL_PURPOSE")
+
+
+def active_models() -> dict[str, str]:
+    return {"plan": model_for("plan"), "review": model_for("review")}
+
+
+def prices_for(model: str) -> list[float] | None:
+    """복수 모델은 모델명별 가격을 사용하고, 모르면 비용을 추측하지 않는다."""
+    pricing_json = env_value("LLM_PRICES_JSON")
+    values: list[Any] | None = None
+    if pricing_json:
+        try:
+            table = json.loads(pricing_json)
+            if not isinstance(table, dict):
+                raise ValueError
+            entry = table.get(model)
+            if entry is None:
+                return None
+            if not isinstance(entry, dict) or set(entry) != {"input", "cached", "output"}:
+                raise ValueError
+            values = [entry[name] for name in ("input", "cached", "output")]
+        except (ValueError, TypeError):
+            raise ToolFailure("INVALID_PRICING") from None
+    elif len(set(active_models().values()) - {""}) == 1:
+        # 전역 단가 3개는 활성 모델이 하나일 때만 기존 방식으로 적용.
+        legacy = [env_value(name) for name in ("LLM_INPUT_USD_PER_M", "LLM_CACHED_USD_PER_M",
+                                               "LLM_OUTPUT_USD_PER_M")]
+        if all(legacy):
+            values = list(legacy)
+    if values is None:
+        return None
+    if any(isinstance(value, bool) for value in values):
+        raise ToolFailure("INVALID_PRICING")
+    try:
+        prices = [float(value) for value in values]
+    except (ValueError, TypeError):
+        raise ToolFailure("INVALID_PRICING") from None
+    if any(not math.isfinite(value) or value < 0 for value in prices):
+        raise ToolFailure("INVALID_PRICING")
+    return prices
+
+
 class Model(Protocol):
     def request(self, purpose: str, payload: dict[str, Any], runtime: Runtime) -> dict[str, Any]: ...
 
 
 class OpenAIModel:
     def request(self, purpose: str, payload: dict[str, Any], runtime: Runtime) -> dict[str, Any]:
-        model, key = os.getenv("OPENAI_MODEL"), os.getenv("OPENAI_API_KEY")
+        model, key = model_for(purpose), env_value("OPENAI_API_KEY")
         if not model or not key:
             raise ToolFailure("LLM_NOT_CONFIGURED")
         text = json.dumps({"purpose": purpose, "data": payload}, ensure_ascii=False)
         # UTF-8 바이트 상한 + 지시/프로토콜 여유를 예약. 실제 usage로 정산한다.
         input_bound, output_limit = len((INSTRUCTIONS + text).encode()) + 4096, 1024
-        prices = [os.getenv(name) for name in ("LLM_INPUT_USD_PER_M", "LLM_CACHED_USD_PER_M",
-                                             "LLM_OUTPUT_USD_PER_M")]
-        parsed_prices = None
-        if all(value is not None and value != "" for value in prices):
-            try:
-                parsed_prices = [float(value or "0") for value in prices]
-            except ValueError:
-                raise ToolFailure("INVALID_PRICING") from None
-            if any(not math.isfinite(value) or value < 0 for value in parsed_prices):
-                raise ToolFailure("INVALID_PRICING")
+        parsed_prices = prices_for(model)
         runtime.reserve_model(input_bound, output_limit)
         reservation = input_bound + output_limit
         try:
@@ -73,6 +118,7 @@ class OpenAIModel:
             normal, cache, output = parsed_prices
             cost = ((inp - cached) * normal + cached * cache + out * output) / 1_000_000
         runtime.settle_model({"usage_kind": "PROVIDER", "model": str(data.get("model", model)),
+                             "requested_model": model, "purpose": purpose,
                              "input_tokens": inp, "cached_input_tokens": cached,
                              "output_tokens": out, "cost_usd": cost}, reservation)
         if data.get("status") != "completed":
@@ -101,5 +147,8 @@ class FakeModel:
         return self.outputs[min(self.calls - 1, len(self.outputs) - 1)]
 
 
-def configured() -> bool:
-    return bool(os.getenv("OPENAI_MODEL") and os.getenv("OPENAI_API_KEY"))
+def configured(mode: str = "C") -> bool:
+    if mode == "A":
+        return False
+    required = ("review",) if mode == "B" else ("plan", "review")
+    return bool(env_value("OPENAI_API_KEY") and all(model_for(p) for p in required))
