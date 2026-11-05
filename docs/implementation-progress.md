@@ -342,3 +342,16 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 이번 변경의 실제 검증 결과는 GitHub Actions 실행 후 아래에 추가한다. 실제 OpenAI 계정의 모델 권한과 유료 호출은 아직 확인하지 않았다.
 
 회귀 테스트의 기존 단일 모델 환경 격리도 새 DEFAULT/LOWER 변수에 맞췄다. 테스트 실행자의 실제 API 키·모델 환경이 있더라도 미설정 검사에서 실계정 요청이 발생하지 않게 한다. 수정 파일: evaluation/tests/test_contract.py, backend/tests/test_agent.py.
+
+### 모델 설정 변경 실제 검증
+
+[Actions 실행 41942372167](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/41942372167), 커밋 7498b6d0f884d7bf9b75f219e812588ef400a8a1.
+- python -m pytest: 62 passed / 1 기존 라이브러리 deprecation warning.
+- python -m ruff check backend/app backend/tests evaluation scripts/check_project.py scripts/run_evaluation.py scripts/smoke_api.py: 통과.
+- backend에서 python -m mypy: 15개 소스 파일 통과.
+- npm run lint / npm run typecheck / npm test(3 passed) / npm run build: 통과.
+- python scripts/smoke_api.py: 실제 API/승인/취소/컨테이너 정리 통과.
+- python -m scripts.run_evaluation: A PASS60, B/C 각각 PASS20 + NOT_READY40. 기존 expected/fixture/보관 평가 보고서는 변경하지 않았다.
+- 역할별 model HTTP payload, purpose/requested_model/provider model TRACE, 모델별 단가 정산, 단가 미지정 null, 기존 단일 모델 호환을 모의 HTTP로 확인했다.
+
+남은 확인은 실제 OPENAI_API_KEY Secret을 사용하는 수동 유료 B/C 실행과 해당 API 계정의 모델 사용 권한이다. 제공된 메시지의 키 값은 빈 문자열이므로 실제 모델 호출을 완료했다고 보고하지 않는다.
