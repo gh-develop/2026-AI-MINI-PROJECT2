@@ -32,6 +32,7 @@ def dependency_lines(content: str, package: str) -> tuple[int, int] | None:
 
 
 def source_context(root: Path, finding: dict[str, Any], *, origin: str = "scan_snapshot") -> dict[str, Any]:
+    root = root.resolve()
     file = str(finding.get("file", ""))
     unavailable = {"file": file, "origin": origin, "available": False,
                    "message": "이 항목의 정확한 코드 위치를 확인할 수 없습니다."}

@@ -1,5 +1,7 @@
 import json
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
@@ -20,6 +22,17 @@ def test_exact_detected_lines_are_saved_with_surrounding_code(tmp_path):
     assert "dangerous();" in context["lines"][1]["text"]
     (tmp_path / "Example.java").write_text("changed")
     assert context["lines"][1]["text"] == "  dangerous();"
+
+
+def test_relative_source_root_uses_the_same_canonical_path_as_checked_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "Example.java").write_text("class Example {}")
+    monkeypatch.chdir(tmp_path)
+    result = source_context(Path("source"), {"file": "Example.java", "start_line": 1})
+    assert result["available"] and result["lines"][0]["text"] == "class Example {}"
 
 
 def test_paths_outside_project_and_invalid_line_numbers_are_not_fabricated(tmp_path):
