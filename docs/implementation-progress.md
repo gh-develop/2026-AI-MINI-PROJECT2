@@ -366,3 +366,14 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
 - baseline/live 실행 분리, 보관할 TRACE/입력·설정 해시/실측 사용량, 자료 생성 시점과 기존 미충족 수정 순서를 명세했다.
 - 이번 변경은 문서·선정 메타데이터만이며 실행 코드는 변경하지 않았다. 새 테스트나 실제 공개 소스/LLM 사전 시연은 실행하지 않았다.
 - 실제 수치/결과는 미실행 상태로 유지했다. 기존 내부 골든셋 60개와 과거 평가 결과는 변경하지 않았다.
+
+
+## 실제 사전 시연 준비 — 구현·검증 진행 중
+
+사용자가 GitHub Secret OPENAI_API_KEY 등록을 확인했다. 원격 개발/검증 범위에서 실제 사전 시연을 준비한다.
+- runtime/agent/context: PARTIAL 종료 이유, 압축 실패 결과 보존, AI 검토 누락 검사, provider 전체 deadline/취소.
+- evaluation/runner: 실제 run_scan과 같은 계획→스캔→검토 경로로 평가. 금지 실행/정지 후 호출을 궤적 실패로 처리.
+- 공개 OWASP 원본 6개와 필요한 helper/LICENSE를 입력에 그대로 보존. 정답은 입력과 분리.
+- Semgrep 데이터 흐름 규칙 3개 보강. 기존 60개 expected는 변경하지 않는다.
+- demo/record, render, 수동 demo workflow: 최대 6회/토큰 비용 추정 USD 0.50 이내의 실제 모델 실행. 실패 기록도 보관.
+- UI: 고정 사전 시연과 현재 실행을 별도 표시. 아직 사전 실행 수치를 생성하지 않았다.

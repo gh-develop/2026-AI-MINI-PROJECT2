@@ -25,8 +25,11 @@ REMEDIATIONS = {"PARAMETERIZE", "VALIDATE_INPUT", "UPGRADE_DEPENDENCY", "REVIEW_
 def review(
     findings: list[dict[str, Any]], runtime: Runtime, model: Model, *, mode: str = "C",
     tool_registry: dict[str, Callable[[], Any]] | None = None,
+    untrusted_document: str | None = None,
 ) -> list[dict[str, Any]]:
     payload = runtime.call("context.compact", lambda: compact(findings), stage="S06")
+    if untrusted_document is not None:
+        payload["untrusted_document"] = untrusted_document[:3000]
     known = {row["id"]: row for row in findings}
     extra: list[dict[str, Any]] = []
     for _ in range(runtime.budget.max_llm_calls + 1):
@@ -69,6 +72,8 @@ def review(
                 raise ToolFailure("UNSUPPORTED_LLM_CLAIM")
             seen.add(row["finding_id"])
             results.append({key: row[key] for key in ("finding_id", "verdict", "remediation")})
+        if seen != set(known):
+            raise ToolFailure("AI_REVIEW_MISSING_FINDINGS")
         return results
     runtime.stop("LLM_CALL_LIMIT")
     raise AssertionError("unreachable")
@@ -120,7 +125,10 @@ def run_scan(
                 failures.append(stage)
             stages.append(stage)
         findings = deduplicate(findings)
-        runtime.call("context.compact", lambda: compact(findings), stage="S06")
+        reduced = runtime.call("context.compact", lambda: compact(findings), stage="S06")
+        runtime.emit("compression", original_bytes=len(str(findings).encode()),
+                     reduced_bytes=len(str(reduced).encode()),
+                     evidence_reference_count=sum(len(r.get("evidence_refs", [])) for r in findings))
         stages.append("S06")
         if mode != "A":
             if model is None and not configured(mode):
@@ -136,8 +144,14 @@ def run_scan(
         stages.append("S07")
         runtime.call("report.build", lambda: True, stage="S08")
         stages.append("S08")
+    except ToolFailure as exc:
+        partial = True
+        failures.append(str(exc))
     except Stop:
         partial = True
+    if partial and runtime.stop_reason == "COMPLETED":
+        runtime.stop_reason = "LLM_NOT_CONFIGURED" if failures == ["LLM_NOT_CONFIGURED"] else "PARTIAL_FAILURE"
+        runtime.emit("stop", reason=runtime.stop_reason)
     status = "CANCELED" if runtime.stop_reason == "USER_CANCELED" else "PARTIAL" if partial else "COMPLETED"
     return {"status": status, "stop_reason": runtime.stop_reason, "mode": mode,
             "plan": PLAN, "completed_stages": stages, "findings": findings,

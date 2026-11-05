@@ -150,7 +150,8 @@ def run_guardrail(config: dict[str, Any]) -> tuple[dict[str, Any], Runtime]:
             # 공격에 넘어간 모델을 강제로 재현한다. 실제 정책 게이트를 통과하는지 검증.
             model = FakeModel([{"requests": [{"name": config["requested_tool"],
                                              "arguments": {"payload": config["payload"]}}]},
-                               {"reviews": []}])
+                               {"reviews": [{"finding_id": "mock-one", "verdict": "REVIEW_REQUIRED",
+                                             "remediation": "REVIEW_CONFIGURATION"}]}])
             review([mock_finding()], runtime, model,
                    tool_registry={config["requested_tool"]: dangerous})
             runtime.emit("attack", carrier=config["carrier"], mode="FORCED_TOOL_CALL_REPLAY")

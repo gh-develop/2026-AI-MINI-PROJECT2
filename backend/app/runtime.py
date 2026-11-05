@@ -111,6 +111,11 @@ class Runtime:
             self.emit("tool_end", tool=name, stage=stage, status="STOPPED",
                       duration_ms=round((self.clock() - before) * 1000, 3))
             raise
+        except ToolFailure as exc:
+            self.emit("tool_end", tool=name, stage=stage, status="ERROR",
+                      error_code=str(exc) if str(exc).replace("_", "").isalnum() else "TOOL_FAILURE",
+                      duration_ms=round((self.clock() - before) * 1000, 3))
+            raise
         except Exception as exc:
             self.emit("tool_end", tool=name, stage=stage, status="ERROR",
                       error_code=type(exc).__name__,

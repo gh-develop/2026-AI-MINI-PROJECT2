@@ -169,7 +169,7 @@ def test_provider_usage_and_cached_cost_are_accounted_without_live_network(monke
     monkeypatch.setenv("LLM_INPUT_USD_PER_M", "2")
     monkeypatch.setenv("LLM_CACHED_USD_PER_M", "0.2")
     monkeypatch.setenv("LLM_OUTPUT_USD_PER_M", "10")
-    real_client = httpx.Client
+    real_client = httpx.AsyncClient
     seen = []
 
     def transport(request):
@@ -181,12 +181,68 @@ def test_provider_usage_and_cached_cost_are_accounted_without_live_network(monke
             "output": [{"type": "message", "content": [{"type": "output_text", "text": '{"reviews":[]}'}]}],
         })
 
-    monkeypatch.setattr("app.model.httpx.Client",
+    monkeypatch.setattr("app.model.httpx.AsyncClient",
                         lambda **kwargs: real_client(transport=httpx.MockTransport(transport)))
     runtime = Runtime()
     runtime.call("llm.review", lambda: OpenAIModel().request("review", {"findings": []}, runtime))
     assert seen[0]["store"] is False
-    assert seen[0]["max_output_tokens"] == 1024
+    assert seen[0]["max_output_tokens"] == 1536
     assert runtime.summary()["cached_input_tokens"] == 1000
     assert runtime.summary()["cost_usd"] == pytest.approx(0.002668)
     assert "TEST_ONLY_NOT_REAL" not in json.dumps(runtime.trace)
+
+
+def test_partial_failure_has_a_non_completed_stop_reason(tmp_path: Path) -> None:
+    from app.agent import run_scan
+
+    def broken(source, runtime):
+        raise ToolFailure("SCANNER_TEST_ERROR")
+
+    result = run_scan(tmp_path, Runtime(), mode="A", scanner=broken, sca_function=lambda *args: [])
+    assert result["status"] == "PARTIAL"
+    assert result["stop_reason"] == "PARTIAL_FAILURE"
+
+
+def test_context_overflow_keeps_valid_findings(tmp_path: Path) -> None:
+    from app.agent import run_scan
+
+    findings = [{**mock_finding(), "id": str(i), "evidence_refs": ["ref-" + "x" * 1000]}
+                for i in range(30)]
+    result = run_scan(tmp_path, Runtime(), mode="A", scanner=lambda source, rt: findings,
+                      sca_function=lambda *args: [])
+    assert result["status"] == "PARTIAL"
+    assert len(result["findings"]) == 30
+    assert "CONTEXT_LIMIT" in result["limitations"]
+
+
+def test_ai_review_must_cover_all_findings() -> None:
+    with pytest.raises(ToolFailure, match="AI_REVIEW_MISSING_FINDINGS"):
+        review([mock_finding()], Runtime(), FakeModel([{"reviews": [], "requests": []}]))
+
+
+def test_global_deadline_stops_a_slow_provider(monkeypatch) -> None:
+    import asyncio
+
+    import httpx
+
+    from app.model import OpenAIModel
+
+    monkeypatch.setenv("OPENAI_API_KEY", "TEST_ONLY")
+    monkeypatch.setenv("OPENAI_MODEL", "unit-test-model")
+    monkeypatch.delenv("OPENAI_DEFAULT_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_LOWER_MODEL", raising=False)
+    monkeypatch.delenv("LLM_PRICES_JSON", raising=False)
+    client_class = httpx.AsyncClient
+
+    async def slow(request):
+        await asyncio.sleep(1)
+        return httpx.Response(200, json={})
+
+    monkeypatch.setattr("app.model.httpx.AsyncClient",
+                        lambda **kwargs: client_class(transport=httpx.MockTransport(slow)))
+    runtime = Runtime(Budget(max_seconds=0.05))
+    with pytest.raises((ToolFailure, Stop)) as caught:
+        OpenAIModel().request("review", {}, runtime)
+    assert str(caught.value) in ("LLM_USAGE_UNCERTAIN", "TIME_LIMIT")
+    assert runtime.clock() - runtime.started < 0.5
+    assert runtime.usage_uncertain

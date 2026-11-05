@@ -109,7 +109,7 @@ def test_http_payload_and_usage_keep_each_model_and_price(monkeypatch) -> None:
         "gpt-5.4-mini": {"input": 0.5, "cached": 0.05, "output": 2},
     }))
     captured = []
-    client_class = httpx.Client
+    client_class = httpx.AsyncClient
 
     def reply(request):
         payload = json.loads(request.content)
@@ -122,7 +122,7 @@ def test_http_payload_and_usage_keep_each_model_and_price(monkeypatch) -> None:
             "output": [{"type": "message", "content": [{"type": "output_text", "text": text}]}],
         })
 
-    monkeypatch.setattr("app.model.httpx.Client",
+    monkeypatch.setattr("app.model.httpx.AsyncClient",
                         lambda **kwargs: client_class(transport=httpx.MockTransport(reply)))
     runtime = Runtime()
     model = OpenAIModel()

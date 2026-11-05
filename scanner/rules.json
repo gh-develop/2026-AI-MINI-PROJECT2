@@ -129,6 +129,135 @@
         "cwe": "CWE-918"
       },
       "pattern": "new URL($Q.getParameter(...)).openConnection()"
+    },
+    {
+      "id": "prepared-sql-taint",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "데이터 흐름 기반 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-89"
+      },
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern-either": [
+            {
+              "pattern": "$REQ.getParameter(...)"
+            },
+            {
+              "pattern": "$REQ.getHeader(...)"
+            },
+            {
+              "pattern": "$REQ.getHeaders(...)"
+            },
+            {
+              "pattern": "$COOKIE.getValue(...)"
+            },
+            {
+              "pattern": "$ENUM.nextElement()"
+            }
+          ]
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "pattern-either": [
+            {
+              "pattern": "$C.prepareCall($SQL, ...)"
+            },
+            {
+              "pattern": "$C.prepareStatement($SQL, ...)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "file-input-taint",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "데이터 흐름 기반 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-22"
+      },
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern-either": [
+            {
+              "pattern": "$REQ.getParameter(...)"
+            },
+            {
+              "pattern": "$REQ.getHeader(...)"
+            },
+            {
+              "pattern": "$REQ.getHeaders(...)"
+            },
+            {
+              "pattern": "$COOKIE.getValue(...)"
+            },
+            {
+              "pattern": "$ENUM.nextElement()"
+            }
+          ]
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "pattern-either": [
+            {
+              "pattern": "new java.io.FileInputStream($PATH)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "formatted-xss-taint",
+      "languages": [
+        "java"
+      ],
+      "severity": "WARNING",
+      "message": "데이터 흐름 기반 후보: 수동 검토 필요",
+      "metadata": {
+        "cwe": "CWE-79"
+      },
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern-either": [
+            {
+              "pattern": "$REQ.getParameter(...)"
+            },
+            {
+              "pattern": "$REQ.getHeader(...)"
+            },
+            {
+              "pattern": "$REQ.getHeaders(...)"
+            },
+            {
+              "pattern": "$COOKIE.getValue(...)"
+            },
+            {
+              "pattern": "$ENUM.nextElement()"
+            }
+          ]
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "pattern-either": [
+            {
+              "pattern": "$WRITER.format($LOCALE, $FORMAT, ...)"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

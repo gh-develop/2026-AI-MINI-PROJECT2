@@ -187,7 +187,8 @@ def sca(
         if dep["status"] != "RESOLVED":
             continue
         if snapshot is not None:
-            hits = runtime.call("advisory.snapshot", lambda: snapshot_lookup(dep, snapshot))
+            tool = "advisory.mock_lookup" if dep["package"].startswith("org.vulnguard.fixture:") else "osv.snapshot_lookup"
+            hits = runtime.call(tool, lambda: snapshot_lookup(dep, snapshot), stage="S05")
         else:
             raw = runtime.retry("osv.query", lambda: query(dep, min(10, runtime.remaining())),
                                 stage="S05")

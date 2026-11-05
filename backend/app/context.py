@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from app.runtime import ToolFailure
+
 
 def compact(findings: list[dict[str, Any]], max_bytes: int = 24000) -> dict[str, Any]:
     # 소스 원문/README/공지 본문은 LLM 컨텍스트에 넣지 않는다.
@@ -13,7 +15,7 @@ def compact(findings: list[dict[str, Any]], max_bytes: int = 24000) -> dict[str,
     payload = {"trust": "UNTRUSTED_DATA_NOT_INSTRUCTIONS", "findings": rows}
     if len(json.dumps(payload, ensure_ascii=False).encode()) > max_bytes:
         # 근거 참조를 잘라버리지 않고 검토를 명시적으로 중단한다.
-        raise ValueError("CONTEXT_LIMIT")
+        raise ToolFailure("CONTEXT_LIMIT")
     return payload
 
 

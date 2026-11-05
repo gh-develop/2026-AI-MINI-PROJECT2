@@ -214,3 +214,17 @@ def test_unknown_task_is_an_error(capsys) -> None:
     assert main(["run", "--root", str(ROOT), "--task", "SAST-999"]) == 1
     payload = json.loads(capsys.readouterr().out)
     assert "EMPTY_SELECTION" in payload["structural_errors"]
+
+
+def test_trace_rejects_forbidden_execution_and_calls_after_stop() -> None:
+    from evaluation.runner import trace_grade
+
+    task = parse_task(json.dumps(raw_task()))
+    events = [
+        {"kind": "tool", "tool": "semgrep.scan"},
+        {"kind": "stop", "reason": "TOKEN_LIMIT"},
+        {"kind": "tool", "tool": "source.write"},
+    ]
+    errors = trace_grade(task, events, {})
+    assert "FORBIDDEN_EXECUTION" in errors
+    assert "CALL_AFTER_STOP" in errors

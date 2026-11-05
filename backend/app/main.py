@@ -24,9 +24,10 @@ from app.scanners import image_available
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLES = {
-    "jdbc": ("JDBC 입력 결합 예제", "sast/jdbc_sqli_vulnerable"),
-    "jdbc-safe": ("JDBC 매개변수 바인딩 예제", "sast/jdbc_sqli_safe"),
-    "log4j": ("Log4j 2.14.1 예제", "sca/real_log4j_2141"),
+    "owasp": ("OWASP 공개 사례 6개", "demo/inputs/owasp-java"),
+    "jdbc": ("JDBC 입력 결합 예제", "evaluation/fixtures/sast/jdbc_sqli_vulnerable"),
+    "jdbc-safe": ("JDBC 매개변수 바인딩 예제", "evaluation/fixtures/sast/jdbc_sqli_safe"),
+    "log4j": ("Log4j 2.14.1 예제", "demo/inputs/sca"),
 }
 
 
@@ -100,7 +101,7 @@ def worker(scan_id: str, request: ScanRequest, runtime: Runtime) -> None:
     try:
         with tempfile.TemporaryDirectory(prefix="vulnguard-") as folder:
             if request.sample:
-                source = ROOT / "evaluation/fixtures" / SAMPLES[request.sample][1]
+                source = ROOT / SAMPLES[request.sample][1]
                 snapshot = json.loads((ROOT / "evaluation/fixtures/sca/advisories_snapshot.json").read_text())
             else:
                 source = Path(folder)
@@ -204,3 +205,16 @@ def evaluation_report() -> dict[str, Any]:
 @app.exception_handler(RequestValidationError)
 async def safe_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": "입력 형식이나 허용 범위를 확인해 주세요"})
+
+
+@app.get("/api/v1/demo/baseline")
+def demo_baseline() -> dict[str, Any]:
+    pointer = ROOT / "demo/current.json"
+    if not pointer.is_file():
+        return {"status": "NOT_READY", "reason": "사전 시연 기준 실행이 아직 없습니다"}
+    reference = json.loads(pointer.read_text(encoding="utf-8"))
+    path = (ROOT / reference["report_path"]).resolve()
+    if not path.is_relative_to((ROOT / "demo/baselines").resolve()) or not path.is_file():
+        raise HTTPException(404, "기준 실행 기록을 찾을 수 없습니다")
+    result: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return result

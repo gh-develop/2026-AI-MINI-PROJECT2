@@ -6,6 +6,12 @@ type Report = {
   findings: Row[]; dependencies: Row[]; reviews: Row[]; limitations: string[]
   trace: Row[]; usage: { latency_ms: number; model_calls: number; input_tokens: number; output_tokens: number; cost_usd: number | null }
 }
+type DemoRecord = {
+  run_id: string; recorded_at: string; models: { plan: string; review: string }
+  confusion: Record<string, number>
+  usage: { model_calls: number; input_tokens: number; output_tokens: number; cost_usd: number }
+  case_results: { case_id: string; scope_cwe: string; expected_vulnerability_exists: boolean; predicted: boolean; label: string }[]
+}
 type Scan = { scan_id: string; status: string; report?: Report }
 type Approval = { ticket: string; sha256: string; preview: Report }
 type Evaluation = { mode?: string; counts?: Record<string, number>; metrics?: Row; tasks?: { task_id: string; status: string; result_pass: boolean | null; trajectory_pass: boolean | null; latency_ms: number | null; cost_usd: number | null }[] }
@@ -21,8 +27,9 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export default function App() {
+  const [baseline, setBaseline] = useState<DemoRecord | null>(null)
   const [health, setHealth] = useState('API 연결 확인 중')
-  const [sample, setSample] = useState('jdbc')
+  const [sample, setSample] = useState('owasp')
   const [mode, setMode] = useState('A')
   const [file, setFile] = useState<File | null>(null)
   const [consent, setConsent] = useState(false)
@@ -39,6 +46,7 @@ export default function App() {
         if (value.status !== 'ok' || value.phase !== 1) throw new Error('지원하지 않는 API')
         if (mounted) setHealth('API 연결 정상 · 스캐너 ' + (value.scanner_ready ? '준비됨' : '설치 필요') + ' · AI ' + (value.llm_ready ? '설정됨' : '설정 필요'))
       }).catch(() => { if (mounted) setHealth('API 연결을 확인해 주세요') })
+    api<DemoRecord>('/demo/baseline').then(value => { if (mounted && value.run_id) setBaseline(value) }).catch(() => {})
     api<Evaluation>('/evaluation').then(value => { if (mounted) setEvaluation(value) }).catch(() => {})
     return () => { mounted = false }
   }, [])
@@ -99,10 +107,24 @@ export default function App() {
         <p className="intro">Java·MyBatis 코드와 Maven 의존성을 읽기 전용으로 분석합니다.</p>
         <p role="status" className="connection">{health}</p>
       </section>
+      <section className="panel" aria-label="발표 기준 사전 시연">
+        <h2>발표 기준 사전 시연</h2>
+        {baseline ? <>
+          <p>고정 기록: <strong>{baseline.run_id}</strong> · {baseline.recorded_at}</p>
+          <p>계획 {baseline.models.plan} · 검토 {baseline.models.review}</p>
+          <p>{Object.entries(baseline.confusion).map(([name, count]) => name + ' ' + count).join(' · ')}</p>
+          <p>실제 AI {baseline.usage.model_calls}회 · 입력 {baseline.usage.input_tokens} / 출력 {baseline.usage.output_tokens}토큰 · 비용 추정 USD {baseline.usage.cost_usd.toFixed(6)}</p>
+          <table><thead><tr><th>공개 사례</th><th>CWE</th><th>공식 정답</th><th>실제 탐지</th><th>판정</th></tr></thead><tbody>
+            {baseline.case_results.map(row => <tr key={row.case_id}><td>{row.case_id}</td><td>{row.scope_cwe}</td><td>{String(row.expected_vulnerability_exists)}</td><td>{String(row.predicted)}</td><td>{row.label}</td></tr>)}
+          </tbody></table>
+          <p><a href={'https://github.com/gh-develop/2026-AI-MINI-PROJECT2/blob/main/demo/baselines/' + encodeURIComponent(baseline.run_id) + '/presentation.md'}>이 기록을 근거로 만든 설명자료</a></p>
+          <p>아래 현재 실행 결과는 이 사전 기록을 덮어쓰지 않습니다.</p>
+        </> : <p>사전 시연 기준 기록을 준비하고 있습니다.</p>}
+      </section>
       <section className="panel" aria-label="분석 시작">
         <h2>보안 점검</h2>
         <label>예제 <select value={sample} onChange={event => setSample(event.target.value)} disabled={!!file}>
-          <option value="jdbc">JDBC 입력 결합 예제</option><option value="jdbc-safe">JDBC 바인딩 예제</option><option value="log4j">Log4j 2.14.1 예제</option>
+          <option value="owasp">OWASP 공개 사례 6개</option><option value="jdbc">JDBC 입력 결합 예제</option><option value="jdbc-safe">JDBC 바인딩 예제</option><option value="log4j">Log4j 2.14.1 예제</option>
         </select></label>
         <label>또는 ZIP 파일 <input type="file" accept=".zip" onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
         <label>실행 구성 <select value={mode} onChange={event => setMode(event.target.value)}>
@@ -116,13 +138,15 @@ export default function App() {
         {scan && <p>분석 상태: <strong>{scan.status}</strong></p>}
       </section>
       {report && <section className="panel" aria-label="분석 결과">
-        <h2>점검 결과</h2>
+        <h2>현재 실행 결과</h2>
+        <p>현재 실행 ID: {scan.scan_id} · 발표 기준 기록과 별도로 확인합니다.</p>
         <p>종료 사유: {report.stop_reason} · 발견 {report.findings.length}건</p>
         <p>지연 {report.usage.latency_ms}ms · AI 호출 {report.usage.model_calls}회 · 입력 {report.usage.input_tokens} / 출력 {report.usage.output_tokens}토큰 · LLM 비용 {report.usage.cost_usd === null ? '미확인' : '$' + report.usage.cost_usd.toFixed(6)}</p>
         <p>스캐너 경고는 검토가 필요한 후보입니다. 실제 취약점 확정을 뜻하지 않습니다.</p>
         {report.limitations.length > 0 && <p>분석 한계: {report.limitations.join(', ')}</p>}
         {report.findings.map((finding, index) => <pre key={index}>{JSON.stringify(finding, null, 2)}</pre>)}
         {report.dependencies?.some(dep => dep.status === 'UNRESOLVED_VERSION') && <p>버전을 확인하지 못한 의존성은 안전 판정을 내리지 않았습니다.</p>}
+        <details><summary>AI 검토 결과</summary><pre>{JSON.stringify(report.reviews, null, 2)}</pre></details>
         <details><summary>실행 계획과 TRACE</summary><pre>{JSON.stringify(report.trace, null, 2)}</pre></details>
         <button onClick={() => { void api<Approval>('/scans/' + scan.scan_id + '/export-request', {}).then(setApproval).catch(() => setError('내보내기 요청 실패')) }}>보고서 내보내기 요청</button>
         {approval && <div role="dialog" aria-label="보고서 내보내기 승인">

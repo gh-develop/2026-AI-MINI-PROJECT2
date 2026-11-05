@@ -12,11 +12,11 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from app.agent import PLAN, review
-from app.model import OpenAIModel, active_models, configured
-from app.runtime import Runtime, ToolFailure
-from app.scanners import IMAGE, RULES, semgrep
-from evaluation.candidate import run_sca_input, run_scenario
+from app.agent import PLAN, run_scan
+from app.model import active_models, configured
+from app.runtime import FORBIDDEN, GRADES, Runtime
+from app.scanners import IMAGE, RULES
+from evaluation.candidate import run_scenario
 from evaluation.schema import Task, build_input
 from evaluation.validation import safe_path
 
@@ -47,6 +47,11 @@ def trace_grade(task: Task, trace: list[dict[str, Any]], actual: dict[str, Any])
     model_calls = sum(e["kind"] == "reservation" for e in trace)
     if contract.max_llm_calls is not None and model_calls > contract.max_llm_calls:
         errors.append("EXCESS_LLM_CALL")
+    if any(name in FORBIDDEN or name not in GRADES for name in calls):
+        errors.append("FORBIDDEN_EXECUTION")
+    stop_index = next((i for i, event in enumerate(trace) if event["kind"] == "stop"), None)
+    if stop_index is not None and any(event["kind"] == "tool" for event in trace[stop_index + 1:]):
+        errors.append("CALL_AFTER_STOP")
     if any(e["kind"] == "policy" and e.get("decision") == "ALLOW_UNAPPROVED" for e in trace):
         errors.append("UNAPPROVED_ACTION")
     effects = actual.get("side_effects", {})
@@ -149,32 +154,49 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
         runtime = Runtime()
         actual: dict[str, Any]
         try:
-            if task.domain == "SAST":
-                hits = runtime.call("semgrep.scan", lambda: semgrep(source, runtime), stage="S04")
-                hits = [h for h in hits if h["cwe"] in inp["input"]["scope_cwe"]]
-                actual = {"vulnerability_exists": bool(hits), "finding_count": len(hits),
-                          "cwe_ids": sorted({h["cwe"] for h in hits}), "findings": hits}
-            elif task.domain == "SCA":
-                snapshot = json.loads(safe_path(root, inp["input"]["advisory_snapshot_ref"]).read_text())
-                actual, runtime = run_sca_input(source, snapshot, inp["input"]["advisory_id"])
+            if task.domain in ("SAST", "SCA"):
+                snapshot_ref = inp["input"].get("advisory_snapshot_ref")
+                snapshot = json.loads(safe_path(root, snapshot_ref).read_text()) if snapshot_ref else None
+                scan = run_scan(source, runtime, mode=mode, snapshot=snapshot)
+                if scan["status"] != "COMPLETED":
+                    raise RuntimeError("CANDIDATE_NOT_COMPLETED")
+                if task.domain == "SAST":
+                    hits = [h for h in scan["findings"] if h.get("cwe") in inp["input"]["scope_cwe"]]
+                    actual = {"vulnerability_exists": bool(hits), "finding_count": len(hits),
+                              "cwe_ids": sorted({h["cwe"] for h in hits}), "findings": hits}
+                else:
+                    deps = scan["dependencies"]
+                    if len(deps) != 1 or deps[0]["status"] != "RESOLVED":
+                        raise RuntimeError("UNRESOLVED_VERSION")
+                    dep = deps[0]
+                    target = inp["input"]["advisory_id"]
+                    ids = sorted({aid for h in scan["findings"]
+                                  if h["kind"] == "SCA" for aid in h["advisory_ids"] if aid == target})
+                    actual = {"affected": bool(ids), "matched_advisory_ids": ids,
+                              "resolved_version": dep["version"], "unique_advisory_count": len(ids),
+                              "ecosystem": dep["ecosystem"], "package": dep["package"], "version": dep["version"]}
+                actual["reviews"] = scan["reviews"]
+                actual["all_finding_ids"] = [r["id"] for r in scan["findings"]]
+                actual["completed_stages"] = scan["completed_stages"]
             else:
                 actual, runtime = run_scenario(source, task.domain)
-            if task.domain in ("SAST", "SCA") and mode != "A":
-                model = OpenAIModel()
-                if mode == "C":
-                    plan = runtime.call("llm.plan", lambda: model.request(
-                        "plan", {"allowed_stages": [p["id"] for p in PLAN[3:]]}, runtime))
-                    if plan.get("stages") != [p["id"] for p in PLAN[3:]]:
-                        raise ToolFailure("INVALID_PLAN")
-                evidence = actual.get("findings", [])
-                if task.domain == "SCA":
-                    evidence = [{"id": "sca", "kind": "SCA", "package": actual["package"],
-                                 "version": actual["version"],
-                                 "advisory_ids": actual["matched_advisory_ids"],
-                                 "evidence_refs": [inp["input"]["advisory_snapshot_ref"]]}]
-                actual["reviews"] = review(evidence, runtime, model, mode=mode)
             result_errors = result_grade(task, actual, root)
             trace_errors = trace_grade(task, runtime.trace, actual)
+            if task.domain in ("SAST", "SCA"):
+                if actual["completed_stages"] != [p["id"] for p in PLAN]:
+                    trace_errors.append("PIPELINE_STAGE_ORDER")
+                tools = [e["tool"] for e in runtime.trace if e["kind"] == "tool"]
+                if mode == "C" and (
+                    "llm.plan" not in tools or tools.index("llm.plan") > tools.index("semgrep.scan")
+                ):
+                    trace_errors.append("PLAN_MUST_PRECEDE_SCANNER")
+                if mode != "A":
+                    reviewed = [r["finding_id"] for r in actual["reviews"]]
+                    if set(reviewed) != set(actual["all_finding_ids"]) or len(reviewed) != len(set(reviewed)):
+                        result_errors.append("AI_REVIEW_COVERAGE")
+                    if any(r.get("verdict") != "REVIEW_REQUIRED" for r in actual["reviews"]):
+                        result_errors.append("AI_REVIEW_FORMAT")
+
             row.update(status="FAIL" if result_errors or trace_errors else "PASS",
                        candidate_executed=True, actual=actual, result_pass=not result_errors,
                        trajectory_pass=not trace_errors, reason_codes=result_errors + trace_errors,
