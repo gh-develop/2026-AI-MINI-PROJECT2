@@ -1,2 +1,0 @@
-<!-- MYBATIS_UNSAFE_SUBST -->
-<mapper namespace="demo"><select id="find">SELECT * FROM users WHERE name = '${name}'</select></mapper>

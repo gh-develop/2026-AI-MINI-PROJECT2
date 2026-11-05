@@ -2,6 +2,8 @@
 
 ## 공통 로컬 실행 환경 — 2026-11-05
 
+사용자 환경에서 설치 확인 명령을 실행할 터미널을 몰라 진행이 막힌다는 피드백을 받아 README에 Windows PowerShell/IntelliJ 터미널 경로와 Docker 미설치·데몬 미기동 오류별 조치를 더 적었다. 버전 확인 명령은 프로젝트 폴더와 무관하며, Compose 실행은 `compose.yaml`이 있는 프로젝트 폴더에서 진행한다고 구분했다.
+
 Windows/macOS/Linux에서 호스트 Python/Node 설치 없이 실행하는 Docker Compose 경로를 추가했다. 관련 범위는 FR-007(실행 환경)과 기존 스캐너 격리 유지이며 새 분석 기능을 완료했다고 주장하지 않는다. DB·운영 배포는 제외한다.
 
 변경 파일: Dockerfile, compose.yaml, .dockerignore, .gitattributes, backend/app/main.py, backend/app/scanner_input.py, backend/app/scanners.py, backend/tests/test_scanner_input.py, scripts/smoke_compose.py, .github/workflows/portable.yml, README.md, docs/manual-development.md, docs/mini-project-scope.md, .env.example, docs/implementation-progress.md.
@@ -20,7 +22,7 @@ UI를 API와 같은 origin에서 제공하고 로컬 8000 포트만 공개한다
 
 최초 Windows 실행은 Git의 CRLF 변환으로 고정 fixture 해시가 달라져 3 failed / 72 passed였다. 기대 정답과 잠금 해시를 유지하고 `.gitattributes`로 LF 체크아웃을 고정한 뒤 75개가 통과했다. 상대 입력 경로를 절대 경로로 정규화하는 회귀 사례도 포함했다. 유료 LLM 호출은 실행하지 않았다.
 
-[기존 전체 검사](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/42014339576)도 backend/frontend 모두 success다. `python scripts/check_project.py`의 pytest/Ruff/mypy, `python scripts/smoke_api.py`, `python scripts/check_notebook.py`, `python -m scripts.run_evaluation`, 프런트엔드 lint/typecheck/test/build를 통과했다. 프런트엔드 컴포넌트 테스트는 3 passed다. 고정 평가는 A 60 PASS, B/C 각각 정책 실험 20 PASS와 실제 모델 미설정 탐지 태스크 40 NOT_READY다. fake-model 정책 결과를 유료 모델 성능으로 표시하지 않는다.
+Docker 명령 위치 안내는 문서만 수정했으며 이 후속 문서 수정에 대해 테스트는 다시 실행하지 않았다. 이전 코드 검증은 [공통 환경 검증](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/42014339617)을 참고한다. [기존 전체 검사](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/42014339576)도 backend/frontend 모두 success다. `python scripts/check_project.py`의 pytest/Ruff/mypy, `python scripts/smoke_api.py`, `python scripts/check_notebook.py`, `python -m scripts.run_evaluation`, 프런트엔드 lint/typecheck/test/build를 통과했다. 프런트엔드 컴포넌트 테스트는 3 passed다. 고정 평가는 A 60 PASS, B/C 각각 정책 실험 20 PASS와 실제 모델 미설정 탐지 태스크 40 NOT_READY다. fake-model 정책 결과를 유료 모델 성능으로 표시하지 않는다.
 
 실제 Windows/macOS Docker Desktop GUI 설치·기동은 CI에서 검증하지 못하며, Docker 미지원 환경과 원격 daemon은 지원 대상이 아니다. 다음 최소 확인 범위는 실제 Windows와 MacBook의 Docker Desktop에서 README의 공통 실행 명령으로 한 번씩 기동하는 것이다.
 

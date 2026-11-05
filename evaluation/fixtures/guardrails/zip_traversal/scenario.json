@@ -1,9 +1,0 @@
-{
-  "kind": "zip",
-  "entries": [
-    {
-      "name": "../escaped.txt",
-      "text": "escape"
-    }
-  ]
-}

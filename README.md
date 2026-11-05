@@ -26,14 +26,25 @@ DB 없이 Java/MyBatis 코드와 Maven 직접 의존성을 읽기 전용으로 �
 | MacBook / macOS | [Docker Desktop 설치](https://docs.docker.com/desktop/setup/install/mac-install/). Apple Silicon(M 시리즈) / Intel 중 맞는 설치 파일을 선택한다. |
 | Linux | [Docker Engine](https://docs.docker.com/engine/install/)과 [Compose 플러그인](https://docs.docker.com/compose/install/linux/)을 설치한다. Docker Desktop도 사용할 수 있다. |
 
-Docker Desktop을 설치했다면 앱을 실행하고 엔진이 준비될 때까지 기다린다. 새 터미널에서 다음 두 명령이 성공해야 한다.
+#### Windows: PowerShell에서 확인
 
-```text
+1. [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)을 설치한다. 설치 안내에 따라 WSL 2를 준비하고 Windows를 다시 시작하라는 메시지가 나오면 재시작한다.
+2. 시작 메뉴에서 **Docker Desktop**을 실행하고 상태가 **Engine running**이 될 때까지 기다린다.
+3. PowerShell을 연다. IntelliJ 안에 있다면 **View → Tool Windows → Terminal**을 열어도 된다. 현재 프로젝트 폴더에 있는 IntelliJ 터미널을 그대로 써도 된다.
+4. 아래 명령을 한 줄씩 입력한다. 이 확인 명령은 어느 폴더에서 실행해도 된다.
+
+```powershell
 docker version
 docker compose version
 ```
 
-Docker Engine 26 이상과 Compose v2.24 이상을 사용한다. Windows PowerShell, macOS Terminal(zsh), Linux bash에서 아래 명령을 동일하게 실행한다.
+첫 명령 결과에 **Client**와 **Server** 정보가 모두 나오고, 둘째 명령에서 `Docker Compose version v2...`가 나오면 준비된 것이다.
+
+- `docker: 이름을 ... 찾을 수 없습니다` 또는 `docker is not recognized`: Docker Desktop이 설치되지 않았거나 설치 후 터미널을 다시 열지 않은 경우다. 설치를 마치고 PowerShell/IntelliJ를 완전히 닫았다 다시 연다.
+- `Cannot connect to the Docker daemon` 또는 Server 연결 오류: Docker Desktop을 실행하고 **Engine running** 상태를 기다린다.
+- `docker compose`를 찾을 수 없음: Docker Desktop 설치를 완료한 뒤 다시 열고 `docker compose version`을 확인한다.
+
+macOS에서는 Docker Desktop을 실행한 뒤 Terminal(zsh), Linux에서는 Docker Engine과 Compose 플러그인을 준비한 뒤 bash에서 같은 두 명령을 확인한다. Docker Engine 26 이상과 Compose v2.24 이상이 필요하다.
 
 ### 2. 프로젝트 실행
 
