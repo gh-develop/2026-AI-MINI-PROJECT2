@@ -41,6 +41,10 @@ docker compose version
 첫 명령 결과에 **Client**와 **Server** 정보가 모두 나오고, 둘째 명령에서 `Docker Compose version v2...`가 나오면 준비된 것이다.
 
 - `docker: 이름을 ... 찾을 수 없습니다` 또는 `docker is not recognized`: Docker Desktop이 설치되지 않았거나 설치 후 터미널을 다시 열지 않은 경우다. 설치를 마치고 PowerShell/IntelliJ를 완전히 닫았다 다시 연다.
+- **일반 PowerShell에서는 되지만 IntelliJ 터미널에서만 `docker`를 찾지 못함**: IntelliJ가 Docker 설치 전의 오래된 `PATH` 환경을 물려받았을 가능성이 높다. 열려 있는 모든 IntelliJ 창을 닫고 IntelliJ를 완전히 종료한 다음 다시 시작한다. Terminal 탭만 닫았다 여는 것으로는 IDE가 물려받은 환경이 갱신되지 않는다. IntelliJ를 다시 열어 `View → Tool Windows → Terminal`에서 새 터미널을 만들고 확인한다.
+  1. 일반 PowerShell에서 `(Get-Command docker).Source`를 실행해 Docker CLI가 실제로 있는지 확인한다.
+  2. IntelliJ에서 `Settings → Tools → Terminal`을 열고 **Shell path**가 `powershell.exe` 또는 설치된 경우 `pwsh.exe`인지 확인한다. 적용한 뒤 기존 Terminal 탭을 닫고 새로 연다. [IntelliJ Terminal 설정](https://www.jetbrains.com/help/idea/settings-tools-terminal.html)
+  3. 새 터미널에서도 안 되면 IntelliJ를 시작 메뉴에서 다시 열고, 일반 PowerShell과 IntelliJ 터미널 각각에서 `$env:Path -split ';' | Select-String 'Docker'`를 비교한다. 일반 PowerShell의 `Get-Command docker`는 성공하지만 IntelliJ의 PATH에 Docker CLI 폴더가 없으면 Windows 사용자 `Path`에 그 폴더가 등록되어 있는지 확인한 뒤 IDE를 다시 시작한다.
 - `Cannot connect to the Docker daemon` 또는 Server 연결 오류: Docker Desktop을 실행하고 **Engine running** 상태를 기다린다.
 - `docker compose`를 찾을 수 없음: Docker Desktop 설치를 완료한 뒤 다시 열고 `docker compose version`을 확인한다.
 

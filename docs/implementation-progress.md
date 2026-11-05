@@ -2,6 +2,8 @@
 
 ## 공통 로컬 실행 환경 — 2026-11-05
 
+사용자가 독립 PowerShell에서는 Docker가 인식되지만 IntelliJ Terminal에서는 인식되지 않는 증상을 공유했다. Windows는 부모 프로세스에서 자식 프로세스로 PATH를 전달하므로 IntelliJ 전체 재시작, Tools → Terminal의 PowerShell 셸 경로, 두 터미널의 PATH 비교 절차를 README에 추가했다. 원격 main에 문서만 갱신했으며 이 문서 변경에 대한 테스트는 실행하지 않았다.
+
 사용자 환경에서 설치 확인 명령을 실행할 터미널을 몰라 진행이 막힌다는 피드백을 받아 README에 Windows PowerShell/IntelliJ 터미널 경로와 Docker 미설치·데몬 미기동 오류별 조치를 더 적었다. 버전 확인 명령은 프로젝트 폴더와 무관하며, Compose 실행은 `compose.yaml`이 있는 프로젝트 폴더에서 진행한다고 구분했다.
 
 Windows/macOS/Linux에서 호스트 Python/Node 설치 없이 실행하는 Docker Compose 경로를 추가했다. 관련 범위는 FR-007(실행 환경)과 기존 스캐너 격리 유지이며 새 분석 기능을 완료했다고 주장하지 않는다. DB·운영 배포는 제외한다.
