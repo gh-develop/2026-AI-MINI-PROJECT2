@@ -21,8 +21,9 @@ def test_volume_shares_only_current_input_and_rules_and_cleans_on_error(
     volume.mkdir()
     monkeypatch.setenv("VULNGUARD_SCAN_VOLUME", "test-input")
     monkeypatch.setattr(staging, "SCAN_ROOT", volume)
+    monkeypatch.chdir(tmp_path)
     with pytest.raises(RuntimeError, match="CANCEL"):
-        with staging.scanner_input(source, rules) as (mounts, config, scan_path):
+        with staging.scanner_input(source.relative_to(tmp_path), rules) as (mounts, config, scan_path):
             job = next(volume.iterdir())
             assert (job / "source/src/Example.java").read_text() == "class Example {}"
             assert {p.relative_to(job).as_posix() for p in job.rglob("*") if p.is_file()} == {

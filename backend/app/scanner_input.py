@@ -16,6 +16,7 @@ SCAN_ROOT = Path("/scan-input")
 
 @contextmanager
 def scanner_input(root: Path, rules: Path) -> Iterator[tuple[list[str], str, str]]:
+    root = root.resolve()
     files = checked_tree(root)
     volume = os.environ.get("VULNGUARD_SCAN_VOLUME")
     if not volume:
