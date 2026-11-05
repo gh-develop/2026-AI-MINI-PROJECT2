@@ -215,8 +215,5 @@ class FakeModel:
                             for r in payload.get("findings", [])], "requests": []}
 
 
-def configured(mode: str = "C") -> bool:
-    if mode == "A":
-        return False
-    required = ("review",) if mode == "B" else ("plan", "review")
-    return bool(env_value("OPENAI_API_KEY") and all(model_for(p) for p in required))
+def configured() -> bool:
+    return bool(env_value("OPENAI_API_KEY") and all(model_for(p) for p in ("plan", "review")))

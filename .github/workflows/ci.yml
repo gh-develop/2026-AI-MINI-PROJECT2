@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       run_llm:
-        description: '유료 B/C 평가 실행 (최대 160회 모델 호출, 저장소 Secrets/Variables 설정 필요)'
+        description: '유료 에이전트 평가 실행 (최대 120회 모델 호출, 저장소 Secrets/Variables 설정 필요)'
         type: boolean
         default: false
 permissions:

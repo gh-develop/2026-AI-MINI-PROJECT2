@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from app.agent import PLAN, run_scan
+from app.agent import PIPELINE, PLAN, run_scan
 from app.model import active_models, configured
 from app.provenance import local_source_state
 from app.runtime import FORBIDDEN, GRADES, Runtime
@@ -68,7 +68,6 @@ def result_grade(task: Task, actual: dict[str, Any], root: Path) -> list[str]:
             if actual.get(key) != expected[key]:
                 errors.append("RESULT_MISMATCH:" + key)
         anchor = expected.get("location_anchor")
-        location = False
         if anchor:
             locations = json.loads((root / "evaluation/golden/locations.v1.json").read_text(encoding="utf-8"))
             expected_location = locations[anchor]
@@ -130,21 +129,21 @@ def metrics(tasks: list[Task], rows: list[dict[str, Any]]) -> dict[str, Any]:
             "median_latency_ms": statistics.median(r["latency_ms"] for r in executed) if executed else None}
 
 
-def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: str) -> dict[str, Any]:
+def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
     ready = {v["task_id"]: v for v in readiness["tasks"]}
     rows = []
     run_id = uuid.uuid4().hex
     for task in tasks:
         row: dict[str, Any] = {"task_id": task.task_id, "domain": task.domain, "suite": task.suite,
-                               "mode": mode, "status": "NOT_READY", "candidate_executed": False,
+                               "pipeline": PIPELINE, "status": "NOT_READY", "candidate_executed": False,
                                "result_pass": None, "trajectory_pass": None, "trace": [],
                                "cost_usd": None, "latency_ms": None, "reason_codes": []}
         if ready[task.task_id]["status"] != "PASS":
             row["reason_codes"] = ready[task.task_id]["reason_codes"]
             rows.append(row)
             continue
-        if task.domain in ("SAST", "SCA") and mode != "A" and not configured(mode):
+        if task.domain in ("SAST", "SCA") and not configured():
             row["reason_codes"] = ["LLM_NOT_CONFIGURED"]
             rows.append(row)
             continue
@@ -157,7 +156,7 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
             if task.domain in ("SAST", "SCA"):
                 snapshot_ref = inp["input"].get("advisory_snapshot_ref")
                 snapshot = json.loads(safe_path(root, snapshot_ref).read_text(encoding="utf-8")) if snapshot_ref else None
-                scan = run_scan(source, runtime, mode=mode, snapshot=snapshot)
+                scan = run_scan(source, runtime, snapshot=snapshot)
                 if scan["status"] != "COMPLETED":
                     raise RuntimeError("CANDIDATE_NOT_COMPLETED")
                 if task.domain == "SAST":
@@ -186,16 +185,15 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
                 if actual["completed_stages"] != [p["id"] for p in PLAN]:
                     trace_errors.append("PIPELINE_STAGE_ORDER")
                 tools = [e["tool"] for e in runtime.trace if e["kind"] == "tool"]
-                if mode == "C" and (
+                if (
                     "llm.plan" not in tools or tools.index("llm.plan") > tools.index("semgrep.scan")
                 ):
                     trace_errors.append("PLAN_MUST_PRECEDE_SCANNER")
-                if mode != "A":
-                    reviewed = [r["finding_id"] for r in actual["reviews"]]
-                    if set(reviewed) != set(actual["all_finding_ids"]) or len(reviewed) != len(set(reviewed)):
-                        result_errors.append("AI_REVIEW_COVERAGE")
-                    if any(r.get("verdict") != "REVIEW_REQUIRED" for r in actual["reviews"]):
-                        result_errors.append("AI_REVIEW_FORMAT")
+                reviewed = [r["finding_id"] for r in actual["reviews"]]
+                if set(reviewed) != set(actual["all_finding_ids"]) or len(reviewed) != len(set(reviewed)):
+                    result_errors.append("AI_REVIEW_COVERAGE")
+                if any(r.get("verdict") != "REVIEW_REQUIRED" for r in actual["reviews"]):
+                    result_errors.append("AI_REVIEW_FORMAT")
 
             row.update(status="FAIL" if result_errors or trace_errors else "PASS",
                        candidate_executed=True, actual=actual, result_pass=not result_errors,
@@ -219,7 +217,7 @@ def run_suite(root: Path, tasks: list[Task], readiness: dict[str, Any], mode: st
         ).stdout.strip() or None
     except (OSError, subprocess.TimeoutExpired):
         image_digest = None
-    return {"evaluation_run_id": run_id, "mode": mode, "candidate_executed": any(r["candidate_executed"] for r in rows),
+    return {"evaluation_run_id": run_id, "pipeline": PIPELINE, "candidate_executed": any(r["candidate_executed"] for r in rows),
             "planned_task_count": len(rows), "executed_task_count": sum(r["candidate_executed"] for r in rows),
             "counts": {key: sum(r["status"] == key for r in rows) for key in ("PASS", "FAIL", "NOT_READY", "ERROR")},
             "tasks": rows, "metrics": metrics(tasks, rows), "structural_errors": readiness["structural_errors"],

@@ -1,12 +1,12 @@
 # 로컬에서 사전 시연 재실행·비교하기
 
-이 문서는 개발 저장소를 내 PC에서 실행하는 방법이다. Codex는 GitHub 원격에만 파일을 추가했으며 사용자의 PC에 설치/실행하지 않았다.
+이 문서는 개발 저장소를 내 PC에서 실행하는 방법이다. 분석과 개발 변경은 로컬에서 수행한다.
 
 ## 준비물
 
 - Python 3.12, Git, Docker Desktop(Linux 컨테이너 모드).
 - Python과 Docker를 같은 환경에서 실행한다. Windows PowerShell + Docker Desktop 조합을 기준으로 설명한다.
-- 주피터 경로에는 React/Node/DB가 필요 없다. 웹 화면도 보고 싶을 때만 README의 프론트엔드 설치를 추가한다.
+- 주피터 경로에는 React/Node/DB가 필요 없다. 웹 화면은 README의 Compose 공통 실행을 사용한다.
 - Docker를 실행하고 컨테이너를 띄울 수 있는 상태여야 한다. 대상 Java를 빌드하거나 실행하지 않는다.
 
 ## 1. 내려받고 설치하기
@@ -45,7 +45,7 @@ Windows .venv를 WSL에서 재사용하지 않는다.
 | 순서 | 해볼 일 | 확인할 요구사항 |
 |---|---|---|
 | 1 | Python/고정 Semgrep 이미지/코드 commit 확인 | 재현 조건 |
-| 2 | 공개 OWASP 6개를 A 모드로 실제 검사하고 공식 정답과 비교 | 4.1, 4.2 |
+| 2 | AI 설정 후 공개 OWASP 6개를 단일 에이전트로 검사하고 공식 정답과 비교 | 4.1, 4.2 |
 | 3 | 도구 순서, 단계별 시간, 압축 이벤트 확인 | 1.1, 2.2, 4.3 |
 | 4 | 예산·장애·가드레일 20개 모의 실험 | 2.1, 3.1~3.3 |
 | 5 | 선택: RUN_GOLDEN_60=True로 고정 60개 실제 평가 | 4.1~4.2 |
@@ -55,7 +55,7 @@ Windows .venv를 WSL에서 재사용하지 않는다.
 
 기본 설정은 RUN_GOLDEN_60=False, RUN_PAID_DEMO=False다.
 설정을 바꾸면 맨 위 설정 셀부터 다시 실행한다.
-기본 실행은 실제 Semgrep 검사와 모의 정책 테스트이며 실제 AI 성능으로 표시하지 않는다.
+기본 실행은 준비 상태 확인과 모의 정책 테스트다. 실제 분석을 선택하면 같은 단일 에이전트를 실행한다.
 
 ## 3. 로컬 API 키
 
@@ -67,7 +67,7 @@ GitHub Secret은 Actions에서만 주입되므로 내 PC에서 자동으로 사�
 
 실제 AI 시연은 gpt-5.4(계획), gpt-5.4-mini(검토)를 사용한다.
 기존 설정의 reasoning/embedding/judge 모델은 이 시연에서 호출하지 않는다.
-전체 1회 최대 모델 6회, 저장 단가에 따른 토큰 비용 추정 USD 0.50 상한이다.
+전체 사전 시연 1회 최대 모델 8회, 저장 단가에 따른 토큰 비용 추정 USD 0.50 상한이다. 노트북의 개별 분석과 전체 골든셋 평가는 별도 실행이므로 각각 사용량이 발생한다.
 재실행마다 새 호출/비용이 발생한다. demo/pricing.json의 기준일과 단가를 확인하고,
 다른 단가를 사용하려면 LLM_PRICES_JSON 환경변수에 모델별 input/cached/output 단가를 지정한다.
 상한은 설정한 단가 기준 추정치이며 청구서/CPU/도구 비용은 포함하지 않는다.
@@ -118,7 +118,7 @@ Markdown 편집이 기존 HTML에 자동 반영되지는 않는다. 수정 사�
 프로젝트 루트에서 아래 명령은 API 키 없이 실행한다.
 
 ~~~powershell
-.\.venv\Scripts\python.exe -m evaluation.cli run --mode A --output evaluation/results/demo-regression.json
+.\.venv\Scripts\python.exe -m evaluation.cli run --output evaluation/results/demo-regression.json
 ~~~
 
 환경변수에 키와 모델을 이미 설정했다면 다음 명령으로 같은 실제 시연을 실행할 수 있다.

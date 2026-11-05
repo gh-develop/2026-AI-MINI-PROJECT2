@@ -18,7 +18,7 @@ SCAN_ROOT = Path("/scan-input")
 def scanner_input(root: Path, rules: Path) -> Iterator[tuple[list[str], str, str]]:
     root = root.resolve()
     files = checked_tree(root)
-    volume = os.environ.get("VULNGUARD_SCAN_VOLUME")
+    volume = os.environ.get("PATCHLENS_SCAN_VOLUME") or os.environ.get("VULNGUARD_SCAN_VOLUME")
     if not volume:
         yield (["-v", f"{root.resolve()}:/src:ro",
                 "-v", f"{rules.resolve()}:/rules.json:ro"], "/rules.json", "/src")

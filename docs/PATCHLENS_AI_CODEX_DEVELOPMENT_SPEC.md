@@ -1,9 +1,9 @@
-# VulnGuard AI — Codex 개발 통합 명세서 (한국어판)
+# PatchLens — Codex 개발 통합 명세서 (한국어판)
 
 > **문서 유형:** 서비스 요구사항 정의서(PRD) + 소프트웨어 상세 설계서(SDD) + Codex 개발 실행 지침  
 > **문서 버전:** 3.0 (한국어 통합본: SCA·SAST·골든셋 평가 포함)  
 > **작성 기준일:** 2026-11-04  
-> **프로젝트명(가칭):** VulnGuard AI  
+> **프로젝트명(가칭):** PatchLens
 > **목표:** 공개 취약점 정보, 정적 분석 도구, AI 에이전트를 결합해 소스코드 취약점을 탐지·검토·설명하고 안전한 수정안을 제안하는 로컬 중심 시범 서비스(POC)
 >
 > 이 문서는 **Codex가 저장소를 구현할 때 기준으로 삼는 요구사항과 실행 지침**이다. 상위 보안 정책, 사용자 승인, 실제 개발환경 권한을 무효화하지 않는다. 구체적 구현이 미정이면 P0 범위에서 작동하는 가장 작은 안전한 구현을 우선한다.
@@ -988,7 +988,7 @@ evaluation/
 ## 12. 추천 저장소 디렉터리
 
 ```text
-vulnguard-ai/
+patchlens/
 ├── AGENTS.md
 ├── README.md
 ├── .env.example
@@ -996,7 +996,7 @@ vulnguard-ai/
 ├── docker-compose.yml
 ├── Makefile
 ├── docs/
-│   ├── VULNGUARD_AI_CODEX_DEVELOPMENT_SPEC.md
+│   ├── PATCHLENS_AI_CODEX_DEVELOPMENT_SPEC.md
 │   ├── architecture.md
 │   ├── threat-model.md
 │   ├── api-contract.md
@@ -1085,7 +1085,7 @@ APP_ENV=local
 API_HOST=127.0.0.1
 API_PORT=8000
 FRONTEND_PORT=5173
-DATABASE_URL=postgresql+psycopg://user:password@db:5432/vulnguard
+DATABASE_URL=postgresql+psycopg://user:password@db:5432/patchlens
 OPENAI_API_KEY=
 OPENAI_MODEL=
 OSV_API_BASE_URL=https://api.osv.dev
@@ -1168,8 +1168,8 @@ ALLOW_PRIVATE_SOURCE_TO_EXTERNAL_LLM=false
 ### 15.1 첫 실행용 프롬프트
 
 ```text
-당신은 VulnGuard AI 프로젝트의 수석 개발 에이전트입니다.
-저장소의 AGENTS.md와 docs/VULNGUARD_AI_CODEX_DEVELOPMENT_SPEC.md를 먼저 읽고 따르세요.
+당신은 PatchLens 프로젝트의 수석 개발 에이전트입니다.
+저장소의 AGENTS.md와 docs/PATCHLENS_AI_CODEX_DEVELOPMENT_SPEC.md를 먼저 읽고 따르세요.
 
 이번 작업은 Phase 0에 한정합니다.
 1) 현재 디렉터리를 확인하고 기존 작업물을 보존합니다.
@@ -1192,7 +1192,7 @@ ALLOW_PRIVATE_SOURCE_TO_EXTERNAL_LLM=false
 ### 15.2 후속 Phase용 공통 프롬프트
 
 ```text
-AGENTS.md와 docs/VULNGUARD_AI_CODEX_DEVELOPMENT_SPEC.md를 먼저 확인하세요.
+AGENTS.md와 docs/PATCHLENS_AI_CODEX_DEVELOPMENT_SPEC.md를 먼저 확인하세요.
 이전 단계의 실제 완료 상태, 현재 테스트 결과, 미완료 항목을 확인한 뒤
 이번에는 Phase [N]만 구현하세요.
 
@@ -1254,7 +1254,7 @@ Codex는 구현 전에 공식 최신 문서를 우선 확인한다. 아래 URL�
 
 ## 17. 최종 설계 결정 요약
 
-- **프로젝트 이름(가칭):** VulnGuard AI
+- **프로젝트 이름(가칭):** PatchLens
 - **서비스 형태:** 로컬 우선 웹 POC, GitHub 공개 저장소/ZIP 분석
 - **초기 분석 영역:** Java, Spring, MyBatis XML, Maven 직접 의존성
 - **에이전트:** Plan-and-Execute, 코드 기반 실행 단계와 정책

@@ -3,9 +3,9 @@ requires = ["setuptools>=75"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "vulnguard-ai"
+name = "patchlens-ai"
 version = "0.1.0"
-description = "VulnGuard AI 미니 프로젝트 — 보안 점검 에이전트"
+description = "PatchLens 미니 프로젝트 — 보안 점검 에이전트"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi==0.162.0",

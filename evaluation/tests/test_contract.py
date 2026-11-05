@@ -118,7 +118,7 @@ def test_ready_fixture_does_not_fake_a_candidate_execution(tmp_path: Path, monke
     tasks, result = validate_manifest(tmp_path, require_full=False)
     assert result["ready_for_evaluation"] is True
     assert result["counts"]["PASS"] == 1  # 준비 상태 검사만 통과
-    run = run_suite(tmp_path, tasks, result, "C")
+    run = run_suite(tmp_path, tasks, result)
     assert run["candidate_executed"] is False
     assert run["counts"]["PASS"] == 0
     assert run["counts"]["NOT_READY"] == 1
@@ -194,20 +194,18 @@ def test_cli_validates_ready_data_without_claiming_detection(capsys) -> None:
     assert payload["counts"]["PASS"] == 60
 
 
-def test_compare_without_key_keeps_model_tasks_not_ready(tmp_path: Path, capsys, monkeypatch) -> None:
+def test_agent_without_key_keeps_model_tasks_not_ready(tmp_path: Path, capsys, monkeypatch) -> None:
     for name in ("OPENAI_MODEL", "OPENAI_DEFAULT_MODEL", "OPENAI_LOWER_MODEL", "OPENAI_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     output = tmp_path / "comparison.json"
-    monkeypatch.setattr("evaluation.cli.run_suite", lambda root, tasks, readiness, mode:
-                        run_suite(root, tasks, readiness, "B"))
-    assert main(["compare", "--root", str(ROOT), "--suite", "sca_real",
+    assert main(["run", "--root", str(ROOT), "--suite", "sca_real",
                  "--output", str(output)]) == 2
     capsys.readouterr()
     payload = json.loads(output.read_text(encoding="utf-8"))
-    for run in payload["runs"]:
-        assert run["executed_task_count"] == 0
-        assert run["counts"]["PASS"] == 0 and run["counts"]["NOT_READY"] == 2
-        assert all(t["result_pass"] is None and t["trace"] == [] for t in run["tasks"])
+    assert payload["pipeline"] == "agent"
+    assert payload["executed_task_count"] == 0
+    assert payload["counts"]["PASS"] == 0 and payload["counts"]["NOT_READY"] == 2
+    assert all(t["result_pass"] is None and t["trace"] == [] for t in payload["tasks"])
 
 
 def test_unknown_task_is_an_error(capsys) -> None:

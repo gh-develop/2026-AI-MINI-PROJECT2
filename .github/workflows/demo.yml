@@ -23,8 +23,8 @@ jobs:
           python -m pip install -r backend/requirements.lock.txt
           python -m pip install -e './backend[dev]'
           docker pull semgrep/semgrep:1.183.0
-      - name: Fixed 60-task scanner regression without API key
-        run: python -m evaluation.cli run --mode A --output evaluation/results/demo-regression.json
+      - name: Validate dataset and policy regression without API key
+        run: python -m evaluation.cli run --output evaluation/results/demo-regression.json
       - name: Record actual bounded AI demo
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

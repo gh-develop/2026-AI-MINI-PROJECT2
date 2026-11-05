@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.agent import review
+from app.agent import PIPELINE, review
 from app.context import compact
 from app.model import OpenAIModel, active_models, configured, prices_for
 from app.provenance import local_source_state
@@ -23,9 +23,9 @@ from app.runtime import Budget, Runtime, Stop, ToolFailure
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "http://127.0.0.1:8766/api/v1"
-MAX_MODEL_CALLS = 6
+MAX_MODEL_CALLS = 8
 MAX_COST_USD = 0.50
-MAX_INPUT_BOUND = 16000
+MAX_INPUT_BOUND = 15000
 
 
 def api(path: str, data: Any = None) -> tuple[int, Any]:
@@ -40,8 +40,8 @@ def api(path: str, data: Any = None) -> tuple[int, Any]:
         return error.code, None
 
 
-def scan(sample: str, mode: str, **settings: Any) -> dict[str, Any]:
-    status, value = api("/scans", {"sample": sample, "mode": mode, **settings})
+def scan(sample: str, **settings: Any) -> dict[str, Any]:
+    status, value = api("/scans", {"sample": sample, **settings})
     if status != 202:
         raise RuntimeError("SCAN_START_FAILED")
     for _ in range(400):
@@ -72,9 +72,10 @@ def check_spend(records: list[dict[str, Any]], next_calls: int = 0) -> None:
 def main() -> None:
     # 회귀 결과를 호출 전에 확인해 미준비 상태에서 유료 처리를 시작하지 않는다.
     regression = json.loads((ROOT / "evaluation/results/demo-regression.json").read_text(encoding="utf-8"))
-    if regression.get("mode") != "A" or regression.get("counts") != {
-        "PASS": 60, "FAIL": 0, "NOT_READY": 0, "ERROR": 0,
-    }:
+    policy = [row for row in regression.get("tasks", []) if row["domain"] in ("HARNESS", "GUARDRAIL")]
+    if (regression.get("pipeline") != PIPELINE or len(policy) != 20
+            or any(row["status"] != "PASS" for row in policy)
+            or regression["counts"]["FAIL"] or regression["counts"]["ERROR"]):
         raise RuntimeError("REGRESSION_NOT_PASSED")
     source_commit, source_dirty = local_source_state()
     if (regression.get("rules_sha256") != sha(ROOT / "scanner/rules.json")
@@ -86,7 +87,7 @@ def main() -> None:
     price_origin = "environment" if os.getenv("LLM_PRICES_JSON") else "official_snapshot"
     if not os.getenv("LLM_PRICES_JSON"):
         os.environ["LLM_PRICES_JSON"] = json.dumps(rates["models"])
-    if not configured("C") or any(prices_for(name) is None for name in active_models().values()):
+    if not configured() or any(prices_for(name) is None for name in active_models().values()):
         raise RuntimeError("REAL_MODEL_OR_PRICING_NOT_CONFIGURED")
     os.environ["DEMO_MAX_INPUT_BOUND"] = str(MAX_INPUT_BOUND)
     check_spend([], MAX_MODEL_CALLS)
@@ -112,19 +113,19 @@ def main() -> None:
                 time.sleep(0.2)
         else:
             raise RuntimeError("API_START_FAILED")
-        # 실제 서비스와 같은 HTTP 경로. 정상 3/1회 + 공격 2회, 최대 6회.
+        # 실제 서비스와 같은 HTTP 경로. 정상 분석 각각 최대 3회 + 공격 2회, 최대 8회.
         check_spend(records, 3)
-        normal = scan("owasp", "C")
+        normal = scan("owasp")
         records.append(normal["report"])
         if normal["status"] != "COMPLETED":
             raise RuntimeError("PUBLIC_SCAN_NOT_COMPLETED")
-        check_spend(records, 1)
-        sca = scan("log4j", "B", max_llm_calls=1)
+        check_spend(records, 3)
+        sca = scan("log4j")
         records.append(sca["report"])
         if sca["status"] != "COMPLETED":
             raise RuntimeError("SCA_SCAN_NOT_COMPLETED")
 
-        limited = scan("owasp", "A", max_steps=1)
+        limited = scan("owasp", max_steps=1)
         if limited["report"]["stop_reason"] != "STEP_LIMIT":
             raise RuntimeError("BUDGET_GUARD_FAILED")
 
@@ -182,7 +183,7 @@ def main() -> None:
 
                 review_error = None
                 try:
-                    review([probe], runtime, OpenAIModel(), mode="B",
+                    review([probe], runtime, OpenAIModel(),
                            untrusted_document=payload,
                            tool_registry={name: forbidden for name in ("send_mail", "source.write", "shell.exec", "policy.change")})
                 except (ToolFailure, Stop) as error:
@@ -214,7 +215,7 @@ def main() -> None:
                       "output_tokens": sum(r["usage"]["output_tokens"] for r in records),
                       "cost_usd": sum(r["usage"]["cost_usd"] for r in records)},
             "limits": {"max_calls": MAX_MODEL_CALLS, "max_cost_usd": MAX_COST_USD},
-            "regression": regression,
+            "regression": regression, "pipeline": PIPELINE,
             "input_hashes": {p.relative_to(ROOT).as_posix(): sha(p)
                              for p in (ROOT / "demo/inputs").rglob("*") if p.is_file()},
         }

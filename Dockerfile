@@ -17,7 +17,8 @@ RUN pip install --no-cache-dir --no-deps -e ./backend
 COPY scanner/ /app/scanner/
 COPY evaluation/ /app/evaluation/
 COPY demo/ /app/demo/
+COPY scripts/smoke_api.py /app/scripts/smoke_api.py
 COPY --from=ui /ui/dist /app/frontend/dist
-RUN mkdir /scan-input
+RUN mkdir /scan-input /data
 EXPOSE 8000
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

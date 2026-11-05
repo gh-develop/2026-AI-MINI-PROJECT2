@@ -9,8 +9,9 @@ import tempfile
 import time
 import uuid
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import httpx
 
@@ -32,7 +33,7 @@ def semgrep(root: Path, runtime: Runtime) -> list[dict[str, Any]]:
 def _semgrep(
     runtime: Runtime, mounts: list[str], config: str, scan_path: str,
 ) -> list[dict[str, Any]]:
-    name = "vulnguard-" + uuid.uuid4().hex
+    name = "patchlens-" + uuid.uuid4().hex
     # 고정 argv만 사용하며 분석 대상의 빌드나 테스트를 실행하지 않는다.
     args = ["docker", "run", "--rm", "--pull=never", "--platform=linux/amd64", "--name", name,
             "--network=none", "--read-only", "--user=1000:1000", "--cap-drop=ALL",

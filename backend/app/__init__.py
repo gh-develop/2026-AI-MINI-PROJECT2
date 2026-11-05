@@ -1,1 +1,1 @@
-"""VulnGuard AI의 Phase 0 API."""
+"""PatchLens의 Phase 0 API."""

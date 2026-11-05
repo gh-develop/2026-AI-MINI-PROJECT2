@@ -10,9 +10,12 @@
 !evaluation/**
 !demo/
 !demo/**
+!scripts/
+!scripts/smoke_api.py
 **/node_modules
 **/dist
 **/__pycache__
+**/*.egg-info
 **/*.pyc
 **/.pytest_cache
 **/.mypy_cache

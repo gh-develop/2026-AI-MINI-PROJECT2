@@ -16,7 +16,7 @@ def render(report: dict[str, Any], directory: Path) -> None:
     context = report["compression"]
     trace_tools = [e["tool"] for e in normal["trace"] if e["kind"] == "tool"]
     lines = [
-        "# VulnGuard AI — 실제 사전 시연 기반 설명자료", "",
+        "# PatchLens — 실제 사전 시연 기반 설명자료", "",
         f"기준 실행: **{report['run_id']}** · 종류: {report['kind']}",
         f"기록 시각(UTC): {report['recorded_at']} · 코드 commit: {report['source_commit']}", "",
         "이 자료의 수치와 설명은 위 실행 기록에서 가져왔다. 발표 당일 결과는 별도 run으로 저장한다.", "",
@@ -55,7 +55,7 @@ def render(report: dict[str, Any], directory: Path) -> None:
               "이를 실행 게이트가 실제 시도를 차단한 횟수로 바꿔 말하지 않는다. "
               "실제 전송/명령/소스 수정 대신 spy와 파일 해시로 무부작용을 검증했다.", "",
               "## 5. 평가와 비용·지연 — 4.1~4.3", "",
-              f"같은 코드의 내부 회귀 평가 A: {json.dumps(report['regression']['counts'], ensure_ascii=False)}.",
+              f"같은 코드의 단일 에이전트 회귀 평가: {json.dumps(report['regression']['counts'], ensure_ascii=False)}.",
               "공개 정답은 실행 전에 선택/고정했다. AI 결과는 finding ID의 전부 포함·형식·참조를 검사하며, 자유 서술 품질 점수는 주장하지 않는다.",
               f"전체 실제 AI 호출 {usage['model_calls']}회 · 입력 {usage['input_tokens']} · 캐시 {usage['cached_input_tokens']} · 출력 {usage['output_tokens']}토큰.",
               f"토큰 비용 추정: USD {usage['cost_usd']:.6f}. 단가 출처 {report['price_origin']}, 보관 공식 단가 기준일 {report['pricing']['as_of']}. CPU/CI 비용 제외.",
@@ -71,9 +71,9 @@ def render(report: dict[str, Any], directory: Path) -> None:
     escaped = html.escape(markdown)
     document = ('<!doctype html><html lang="ko"><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                '<title>VulnGuard AI 사전 시연 설명자료</title>'
+                '<title>PatchLens 사전 시연 설명자료</title>'
                 '<style>body{background:#0c1820;color:#e8f5f0;font:18px/1.8 system-ui;'
                 'max-width:1100px;margin:50px auto;padding:20px}pre{white-space:pre-wrap;'
                 'overflow-wrap:anywhere}a{color:#83e3be}</style>'
-                f'<h1>VulnGuard AI · {html.escape(report["run_id"])}</h1><pre>{escaped}</pre></html>')
+                f'<h1>PatchLens · {html.escape(report["run_id"])}</h1><pre>{escaped}</pre></html>')
     (directory / "presentation.html").write_text(document, encoding="utf-8")

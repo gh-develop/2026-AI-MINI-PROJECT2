@@ -20,13 +20,13 @@ def exit_code(report: dict[str, Any]) -> int:
 
 def markdown(report: dict[str, Any]) -> str:
     lines = [
-        "# VulnGuard AI 평가 준비 상태", "",
+        "# PatchLens 평가 준비 상태", "",
         "고정 fixture/정답과 실제 실행 결과를 비교합니다.",
         "모의 LLM 검증과 실제 유료 모델 성능은 구분합니다. NOT_READY는 통과가 아닙니다.", "",
     ]
     for run in report.get("runs", [report]):
         lines += [
-            f"## 구성 {run['mode']}", "",
+            "## 단일 에이전트 평가", "",
             f"계획 {run['planned_task_count']}개 / 실제 실행 {run['executed_task_count']}개",
             (f"PASS {run['counts']['PASS']} / FAIL {run['counts']['FAIL']} / "
             f"NOT_READY {run['counts']['NOT_READY']} / ERROR {run['counts']['ERROR']}"), "",
@@ -39,10 +39,9 @@ def markdown(report: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="골든셋 준비 상태·Phase 0 실행 골격")
-    parser.add_argument("command", choices=["golden-validate", "golden-list", "schema", "run", "compare", "report"])
+    parser = argparse.ArgumentParser(description="단일 에이전트의 고정 골든셋 평가")
+    parser.add_argument("command", choices=["golden-validate", "golden-list", "schema", "run", "report"])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--mode", choices=["A", "B", "C"], default="C")
     parser.add_argument("--task")
     parser.add_argument("--suite")
     parser.add_argument("--output", type=Path)
@@ -72,21 +71,16 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     manifest = args.root / "evaluation/golden/manifest.v1.jsonl"
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else None
-    if args.command == "compare":
-        report: dict[str, Any] = {"manifest_sha256": digest,
-                                 "runs": [run_suite(args.root, tasks, readiness, m) for m in ("A", "B", "C")]}
-    else:
-        report = {**run_suite(args.root, tasks, readiness, args.mode), "manifest_sha256": digest}
+    report = {**run_suite(args.root, tasks, readiness), "manifest_sha256": digest}
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         args.output.with_suffix(".md").write_text(markdown(report), encoding="utf-8")
     print(markdown(report) if args.command == "report"
           else json.dumps(report, ensure_ascii=False, indent=2))
-    runs = report.get("runs", [report])
-    if any(r["counts"]["FAIL"] or r["counts"]["ERROR"] for r in runs):
+    if report["counts"]["FAIL"] or report["counts"]["ERROR"]:
         return 1
-    return 2 if any(r["counts"]["NOT_READY"] for r in runs) else 0
+    return 2 if report["counts"]["NOT_READY"] else 0
 
 
 if __name__ == "__main__":

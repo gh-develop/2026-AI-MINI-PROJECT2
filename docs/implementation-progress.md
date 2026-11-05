@@ -1,6 +1,40 @@
 # 구현 진행 기록
 
+## Docker 빌드 컨텍스트 누락 수정 — 2026-11-05
+
+Dockerfile에서 `scripts/smoke_api.py`를 복사하도록 추가한 뒤 `.dockerignore`의 허용 목록을 함께 갱신하지 않아 이미지 빌드가 중단됐다. 파일은 로컬에 존재했으나 빌드 컨텍스트에서 제외된 것이 원인이었다. `.dockerignore`에 `!scripts/`와 `!scripts/smoke_api.py`만 추가했다.
+
+로컬 Docker Desktop에서 `docker compose build app`을 실제 실행해 종료 코드 0과 `vulnguard-app Built`를 확인했다. 문제였던 COPY 단계 및 프런트엔드 빌드가 완료됐다. 앱 기동·실제 스캔·유료 AI 호출은 이 빌드 검증에 포함하지 않았다. 변경은 로컬에만 적용했다.
+
+## 단일 에이전트 실행으로 통합 — 2026-11-05
+
+최신 사용자 요청에 따라 A/B/C 실행 분기와 모드 선택을 제거했다. 서비스, 평가 CLI, 사전 시연, 노트북의 실제 분석은 동일한 계획 → SAST/SCA → 근거 압축 → AI 검토·재요청 → 보고서 흐름을 사용한다. 변경과 검증은 로컬에서만 수행했으며 원격 커밋·push는 하지 않았다. 아래의 이전 A/B/C 기록은 과거 측정 이력이다.
+
+AI 키와 계획·검토 모델이 준비되지 않으면 API는 503을 반환하며 분석을 만들지 않는다. 직접 실행기도 NOT_READY로 중단하고 스캐너를 호출하지 않는다. 계획 오류 시 고정 스캐너 실행으로 전환하지 않는다. 화면에서 모드 선택을 없애고 준비 상태와 ZIP 외부 전송 동의를 확인한다. 실행 중 실패·예산 초과·취소 시 부분 결과와 종료 사유 보존은 유지한다.
+
+평가 CLI의 --mode 및 구성 비교 명령을 제거했다. 고정 정답과 과거 보고서는 유지하고 과거 구성 보고서를 현재 단일 에이전트 결과로 표시하지 않는다. 테스트 대역은 테스트 코드에서만 주입하며 운영 API/환경설정의 실행 옵션으로 제공하지 않는다. 두 정상 시연 모두 같은 파이프라인을 사용하도록 사전 시연의 호출 예산을 최대 8회로 조정했으며, 보관 단가 기준 USD 0.50 상한 내에서 호출 전 예약이 가능한지도 검증했다.
+
+변경 범위: backend/app/{agent,main,model}.py, backend/tests/{test_agent,test_model_config,test_single_pipeline}.py, frontend/src/{App.tsx,App.test.tsx}, evaluation/{candidate,cli,runner}.py 및 관련 테스트, demo/{record,render}.py, scripts/{evaluate.ps1,run_evaluation.py,smoke_api.py,smoke_compose.py,check_notebook.py}, notebooks/local_demo.ipynb, Dockerfile, Makefile, .gitignore, 로컬 .github/workflows/{ci,demo}.yml, README와 API/범위/시연/참조 문서.
+
+실제 로컬 검증(Python 3.12.16, Node 24.22.2; 검증 환경은 Git에서 제외된 work/에만 준비):
+
+| 명령 | 결과 |
+|---|---|
+| work/venv/Scripts/python.exe -m pytest -q | 81 passed, 1 skipped(Windows 계정의 symlink 생성 권한), 기존 라이브러리 경고 1개 |
+| work/venv/Scripts/python.exe -m ruff check backend/app backend/tests evaluation scripts demo | 통과 |
+| backend에서 ../work/venv/Scripts/python.exe -m mypy | 17개 소스 파일 통과 |
+| frontend에서 npm test | 4 passed |
+| frontend에서 npm run build / npm run lint | TypeScript·Vite 빌드·ESLint 통과 |
+| python scripts/check_notebook.py | 실제 로컬 커널에서 기본 셀 실행 통과; 유료 호출 0회 |
+| python -m evaluation.cli run --output evaluation/results/single-agent.json (키 비움) | 정책 테스트 20 PASS, 실제 모델 태스크 40 NOT_READY, FAIL/ERROR 0 |
+
+검증 중 Windows 선택 의존성을 기존 Node 20으로 설치해 프런트엔드가 기동하지 못한 문제는 Node 24로 재설치해 해소했다. UI 빌드 후 미등록 API의 응답이 정적 UI 경로에 의해 405로 바뀌던 문제도 API의 404 경계를 추가해 해결했다. 유료 모델·실제 Docker 통합 스캔은 이번에 실행하지 않았다. 새로운 60개 전체 분석 성능이나 유료 모델 성능을 통과했다고 주장하지 않는다.
+
 ## 공통 로컬 실행 환경 — 2026-11-05
+
+사용자가 독립 PowerShell에서는 Docker가 인식되지만 IntelliJ Terminal에서는 인식되지 않는 증상을 공유했다. Windows는 부모 프로세스에서 자식 프로세스로 PATH를 전달하므로 IntelliJ 전체 재시작, Tools → Terminal의 PowerShell 셸 경로, 두 터미널의 PATH 비교 절차를 README에 추가했다. 원격 main에 문서만 갱신했으며 이 문서 변경에 대한 테스트는 실행하지 않았다.
+
+사용자 환경에서 설치 확인 명령을 실행할 터미널을 몰라 진행이 막힌다는 피드백을 받아 README에 Windows PowerShell/IntelliJ 터미널 경로와 Docker 미설치·데몬 미기동 오류별 조치를 더 적었다. 버전 확인 명령은 프로젝트 폴더와 무관하며, Compose 실행은 `compose.yaml`이 있는 프로젝트 폴더에서 진행한다고 구분했다.
 
 Windows/macOS/Linux에서 호스트 Python/Node 설치 없이 실행하는 Docker Compose 경로를 추가했다. 관련 범위는 FR-007(실행 환경)과 기존 스캐너 격리 유지이며 새 분석 기능을 완료했다고 주장하지 않는다. DB·운영 배포는 제외한다.
 
@@ -20,7 +54,7 @@ UI를 API와 같은 origin에서 제공하고 로컬 8000 포트만 공개한다
 
 최초 Windows 실행은 Git의 CRLF 변환으로 고정 fixture 해시가 달라져 3 failed / 72 passed였다. 기대 정답과 잠금 해시를 유지하고 `.gitattributes`로 LF 체크아웃을 고정한 뒤 75개가 통과했다. 상대 입력 경로를 절대 경로로 정규화하는 회귀 사례도 포함했다. 유료 LLM 호출은 실행하지 않았다.
 
-[기존 전체 검사](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/42014339576)도 backend/frontend 모두 success다. `python scripts/check_project.py`의 pytest/Ruff/mypy, `python scripts/smoke_api.py`, `python scripts/check_notebook.py`, `python -m scripts.run_evaluation`, 프런트엔드 lint/typecheck/test/build를 통과했다. 프런트엔드 컴포넌트 테스트는 3 passed다. 고정 평가는 A 60 PASS, B/C 각각 정책 실험 20 PASS와 실제 모델 미설정 탐지 태스크 40 NOT_READY다. fake-model 정책 결과를 유료 모델 성능으로 표시하지 않는다.
+Docker 명령 위치 안내는 문서만 수정했으며 이 후속 문서 수정에 대해 테스트는 다시 실행하지 않았다. 이전 코드 검증은 [공통 환경 검증](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/42014339617)을 참고한다. [기존 전체 검사](https://github.com/gh-develop/2026-AI-MINI-PROJECT2/actions/runs/42014339576)도 backend/frontend 모두 success다. `python scripts/check_project.py`의 pytest/Ruff/mypy, `python scripts/smoke_api.py`, `python scripts/check_notebook.py`, `python -m scripts.run_evaluation`, 프런트엔드 lint/typecheck/test/build를 통과했다. 프런트엔드 컴포넌트 테스트는 3 passed다. 고정 평가는 A 60 PASS, B/C 각각 정책 실험 20 PASS와 실제 모델 미설정 탐지 태스크 40 NOT_READY다. fake-model 정책 결과를 유료 모델 성능으로 표시하지 않는다.
 
 실제 Windows/macOS Docker Desktop GUI 설치·기동은 CI에서 검증하지 못하며, Docker 미지원 환경과 원격 daemon은 지원 대상이 아니다. 다음 최소 확인 범위는 실제 Windows와 MacBook의 Docker Desktop에서 README의 공통 실행 명령으로 한 번씩 기동하는 것이다.
 
@@ -156,7 +190,7 @@ DB 없는 계획 후 실행·예산/압축·도구 권한/승인·공격/골든�
 
 #### 실행 보조·문서
 
-- `docs/VULNGUARD_AI_CODEX_DEVELOPMENT_SPEC.md`
+- `docs/PATCHLENS_AI_CODEX_DEVELOPMENT_SPEC.md`
 - `docs/api-contract.md`
 - `docs/architecture.md`
 - `docs/dependencies.md`
@@ -419,3 +453,57 @@ Python 42 passed / 1 warning, Ruff 통과, mypy 15개 소스 통과, 프런트 l
   - frontend의 npm run lint, npm run typecheck, npm test(3 passed), npm run build 모두 성공.
 - 다음 최소 작업: 사용자가 노트북의 고정 60개 평가를 수행한 뒤 실제 AI 시연을 선택하거나 GitHub Record presentation demo를 실행하고, 성공한 report.json을 기준 파일로 지정한다. 실제 AI 실패 시 이미 발생한 usage/TRACE를 attempts.json에 보존하며 재시도 전에 원인을 확인한다.
 - 미완료: Windows 사용자 PC에서 실행 확인, 실제 유료 사전 시연 성공 및 측정 자료 확보. 기본 노트북 CI는 Linux 커널에서 수행하며 Windows 실기기 검증과 구분한다.
+
+## 2026-11-05 — 프로젝트 중심 대시보드와 로컬 프로젝트 저장
+
+사용자 요청으로 Snyk의 프로젝트/이슈 탐색 흐름을 참고해 웹 앱을 개편했다. 모든 변경과 검증은 로컬에서 수행했다.
+
+- 기본 예제 4개를 OWASP Benchmark Java, JDBC SQL Injection, JDBC Parameter Binding, Log4j 2.14.1 프로젝트로 자동 등록한다. OWASP 6개 사례는 한 프로젝트다. 기본 프로젝트는 UI에서 삭제 불가로 표시하며 DELETE API에서도 403으로 차단한다.
+- 사용자 코드는 이름·설명·ZIP으로 새 프로젝트를 등록한다. 기존 ZIP 경계 검증에 더해 등록 시 실제 압축 해제를 검증하고 Java/XML 소스가 없는 입력을 거부한다. 등록 단계는 AI를 호출하지 않는다.
+- 프로젝트와 ZIP, 검사 이력/보고서를 로컬 SQLite에 저장한다. 별도 서버/패키지 의존성 없이 Python 표준 라이브러리를 사용한다. Compose의 project-data 볼륨으로 재시작·컨테이너 교체 후에도 보존한다.
+- 프로젝트 목록에 검색·유형 필터·최근 검사 상태·SAST/SCA 후보 수·검사 시각을 표시한다. 상세 화면은 이슈/읽기 전용 소스 파일/검사 이력/프로젝트 정보 탭으로 구성했다. 전역 이슈 목록은 프로젝트별 최신 검사만 모아 중복 집계를 피한다.
+- 사용자 프로젝트 삭제 시 코드와 검사 이력을 함께 삭제하며, 검사 중에는 삭제하지 못한다. 서버 종료로 남은 RUNNING 기록은 다음 시작에서 INTERRUPTED로 표시한다. 미검사/실패/중단을 안전 판정으로 표시하지 않는다.
+- 같은 단일 에이전트 구조를 유지한다. 사용자 프로젝트는 매 검사 시 외부 AI 전송 동의가 필요하다. 과거 결과 내보내기도 기존 승인/해시/티켓 절차를 적용한다. API smoke 테스트는 임시 저장소를 사용해 운영 프로젝트에 모의 결과를 남기지 않는다.
+- README, API 계약, 구조/범위/개발 안내를 새 프로젝트 흐름과 저장 방식에 맞췄다. 일반 종료 명령은 docker compose down이며 --volumes는 프로젝트 데이터까지 초기화함을 명시했다.
+- 참고: https://updates.snyk.io/new-snyk-ui/ 및 https://docs.snyk.io/developer-tools/snyk-cli/scan-and-maintain-projects-using-the-cli/snyk-cli-for-snyk-code/scan-source-code-with-snyk-code-using-the-cli . 공개 문서의 탐색/프로젝트/검사 기록 개념을 참고했으며 Snyk 자산이나 계정 화면을 복사하지 않았다.
+
+검증:
+- 백엔드/평가 테스트 86 passed, 1 skipped(Windows symlink 권한). 변경 후 프로젝트 API 테스트 5개 재확인 통과. 기존 Starlette/httpx 경고 1개.
+- 프런트엔드 7 passed. 기본 4개 목록·검색, 기본 프로젝트 삭제 차단, project_id 검사, 키 미설정 차단, 프로젝트 생성 폼, ZIP 등록과 검사 분리/외부 전송 동의, API 오류 표시 확인.
+- Ruff, mypy(18개 소스), 프런트엔드 lint/타입 검사/빌드 통과. Docker compose build app 통과.
+- 네트워크 없는 읽기 전용 Docker 컨테이너 + 별도 테스트 볼륨에서 기본 4개/삭제 차단/프로젝트 등록/소스 조회/키 없는 검사 차단 확인. 두 번째 컨테이너에서도 프로젝트/코드 보존 확인. 테스트 볼륨은 정리했다.
+- 실제 모델 호출은 하지 않았다. Computer Use가 브라우저 주소를 확인하지 못해 실제 화면의 시각 검수는 수행하지 못했다. 해당 제한 이후 UI 자동화는 중단했다.
+
+## 2026-11-05 — PatchLens 이름 변경과 쉬운 검사 결과 설명
+
+사용자 요청으로 제품 표시 이름을 PatchLens로 변경했다. 화면/HTML 제목, API 제목·서비스 이름, 보고서 다운로드 이름, Python/npm 패키지, Compose 프로젝트·이미지·볼륨, 문서·노트북·설명자료 생성기를 수정했다. 통합 명세 파일은 docs/PATCHLENS_AI_CODEX_DEVELOPMENT_SPEC.md로 이름을 바꾸고 링크를 수정했다. 이전 환경변수와 고정 평가용 패키지 좌표/증거 ID는 호환성·재현성 식별자로 유지한다.
+
+- 결과 화면에 쉬운 문제 제목·발견 이유·가능한 영향·조치 순서를 추가했다. 현재 13개 코드 규칙과 9개 CWE 분류, SCA 버전 매칭을 설명한다. 규칙/CWE/검토 상태 용어 안내와 실제 식별자를 확인하는 상세 영역을 제공한다.
+- CANDIDATE는 의심 코드 확인 필요, ADVISORY_MATCH는 보안 공지와 버전 일치로 설명한다. AI 수정 전략은 한국어 조치로 바꾸고 취약점 확정/수정 완료로 표시하지 않는다. 체크섬용 MD5와 보안과 무관한 난수 사용도 용도를 확인하도록 설명한다.
+- backend/app/finding_context.py는 실제 파일과 행 범위를 검증하고 주변 코드를 발췌한다. Maven은 유일하게 일치하는 의존성 선언의 행을 찾으며 주석/CDATA 속 예시는 제외한다. 위치가 불명확하면 추측하지 않는다. 보고서당 소스 발췌 저장은 2MB로 제한한다.
+- 새 검사는 AI 검토 후 로컬에서 source_context를 저장한다. 모델 compact 허용 목록에 소스 발췌는 포함되지 않는다. 검사 당시 발췌와 현재 파일 조회를 구분하고, 기존 기록에는 현재 소스임을 알린다. 경로·줄 번호·탐지 줄 강조와 전체 파일의 해당 위치 연결을 추가했다.
+- 소스 발췌가 JSON 내보내기에 포함됨을 승인 미리보기에서 안내한다. AI 전송 동의 문구는 파일 경로·줄 번호·취약점 유형·패키지 정보를 OpenAI API로 보내는 의미로 풀어 썼다.
+- 이전 앱이 중지된 상태를 확인하고 기존 데이터 볼륨의 SQLite를 patchlens-project-data로 백업 복사했다. 프로젝트 4개와 검사 기록 1개, DB quick_check를 대조했다. 이전 볼륨은 백업으로 보존했다. 사용자 데이터를 덮어쓰는 작업은 하지 않았다.
+
+검증: 백엔드/평가 92 passed, 1 Windows symlink 권한 skip. 프런트엔드 11 passed, Ruff/mypy(19개 파일), TypeScript, 프런트엔드 lint/빌드 및 patchlens-app Docker 빌드 통과. 읽기 전용 데이터의 임시 복사본을 사용한 컨테이너 API 검사에서 PatchLens 이름·기본 프로젝트 보호·기존 검사 결과의 실제 코드/강조 줄 조회를 확인했다. 실제 모델 호출 없음. 기존 브라우저 자동화 제한으로 화면 시각 검수는 별도로 완료하지 못했다.
+
+설명 참고: CWE 공식 정의(89/79/22/78/798/916/330/611/918)와 OWASP Password Storage Cheat Sheet. 탐지 패턴별 일반 안내이며 실제 공격이 성공했다는 증거를 새로 생성하지 않는다.
+
+## 2026-11-06 — 코드 분석 오류 수정 및 커밋·푸시 준비
+
+최신 사용자 요청: 코드 분석 결과의 오류를 수정하고 지금까지 요청받아 구현한 변경을 커밋·푸시한다. 기존 단일 에이전트와 읽기 전용 분석 정책을 유지하는 유지보수 작업이다. 관련 요구사항은 FR-007(화면), FR-012(보고서), FR-013(작업 제어), FR-023(평가기)의 기존 구현이다.
+
+- IDE 분석에서 표시된 Callable 타입 인수 오류 4건은 Python 3.12에서 권장되는 collections.abc.Callable로 변경해 해소했다. Python 인터프리터 미설정 및 테스트 캐시 접근 문제도 확인하고 로컬 .venv(Python 3.12.16)를 연결했다. 해당 IDE 설정/가상환경은 커밋 대상이 아니다.
+- frontend/src/ui.tsx에 해시 라우팅 링크를 명시하는 RouteLink를 추가하고 App.tsx/ProjectDetail.tsx에 적용했다. 본문 바로가기는 실제 본문에 포커스를 보내는 버튼으로 정리했다. 준비 상태의 중복 불리언 변환과 API JSON 응답의 비동기 반환도 정리했다.
+- Findings.tsx는 승인 실패를 로컬 예외로 던졌다가 즉시 잡는 대신 오류를 전달하고 만료된 승인창을 닫는다. 다시 내보내기를 요청할 수 있는 회귀 테스트를 추가했다.
+- backend/app/projects.py의 SQLite 연결을 트랜잭션 종료 후 명시적으로 닫는다. 정상 종료/예외 롤백/연결 닫힘을 검증하는 회귀 테스트를 추가했다.
+- scripts/smoke_api.py의 취소 결과 변수를 초기화하고 시간 초과를 명시적으로 실패 처리했다. 이름 가리기와 evaluation/runner.py의 불필요한 초기화도 제거했다. 분석 대상 fixture·골든 정답·고정 스냅샷은 변경하지 않았다.
+- .gitignore에 .idea를 추가하고 AGENTS.md에 최신 사용자 결정(단일 에이전트·SQLite·이번 푸시 허용)을 반영했다.
+
+실행 검증:
+- .venv/Scripts/python.exe scripts/check_project.py: pytest 93 passed / Windows symlink 권한 1 skipped, Ruff 통과, mypy 19개 파일 통과. 기존 Starlette/httpx deprecation 경고 1개.
+- frontend의 npm run lint / npm run typecheck / npm test(12 passed) / npm run build 통과.
+- IDE 검사: 앱·테스트·평가기·화면 파일의 ERROR 항목을 확인했고, 재검사에서 남은 타입 인수 오류 및 테스트 참조 오류가 없는 것을 확인했다. SQL 데이터 소스 미연결 같은 IDE 설정 안내/스타일 제안은 프로그램 오류로 간주하지 않는다.
+- 실제 모델 호출과 분석 대상 코드 실행은 수행하지 않았다. 원격 main의 과거 두 문서 커밋에서 전체 소스가 누락된 상태임을 확인했다. 현재 전체 소스와 기존 원격 이력을 보존하는 복구 병합으로 통합하며 강제 푸시는 사용하지 않는다.
+
+다음 최소 확인: 커밋·푸시 후 원격 main의 전체 소스 트리와 GitHub Actions 실행 상태 확인. 유료 모델을 이용한 실제 성능 측정은 별도 작업이다.

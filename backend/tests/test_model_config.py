@@ -25,8 +25,7 @@ def test_supplied_configuration_routes_plan_and_review(monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_DEFAULT_MODEL", "gpt-5.4")
     monkeypatch.setenv("OPENAI_LOWER_MODEL", "gpt-5.4-mini")
     assert active_models() == {"plan": "gpt-5.4", "review": "gpt-5.4-mini"}
-    assert configured("B") and configured("C")
-    assert configured("A") is False
+    assert configured()
 
 
 def test_missing_key_is_not_configured(monkeypatch) -> None:
@@ -56,11 +55,10 @@ def test_review_falls_back_to_default_without_lower(monkeypatch) -> None:
     assert model_for("review") == "gpt-5.4"
 
 
-def test_lower_alone_can_run_b_but_c_requires_planning_model(monkeypatch) -> None:
+def test_lower_alone_requires_planning_model(monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "TEST_ONLY_KEY")
     monkeypatch.setenv("OPENAI_LOWER_MODEL", "gpt-5.4-mini")
-    assert configured("B") is True
-    assert configured("C") is False
+    assert configured() is False
 
 
 def test_reserved_model_names_do_not_trigger_calls(monkeypatch) -> None:
@@ -68,7 +66,7 @@ def test_reserved_model_names_do_not_trigger_calls(monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_REASONING_MODEL", "gpt-5.5")
     monkeypatch.setenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
     monkeypatch.setenv("OPENAI_JUDGE_MODEL", "gpt-5.5")
-    assert not configured("B") and not configured("C")
+    assert not configured()
     with pytest.raises(ToolFailure, match="UNSUPPORTED_MODEL_PURPOSE"):
         model_for("judge")
 

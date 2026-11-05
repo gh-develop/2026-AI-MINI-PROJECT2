@@ -17,7 +17,7 @@ def test_health_contract(monkeypatch) -> None:
 
 def test_scan_requires_valid_input_and_no_target_write_api() -> None:
     assert client.post("/api/v1/scans", json={}).status_code == 422
-    for path in ("/api/v1/uploads", "/api/v1/projects", "/api/v1/source/write", "/api/v1/pr"):
+    for path in ("/api/v1/uploads", "/api/v1/source/write", "/api/v1/pr"):
         assert client.post(path, json={}).status_code == 404
 
 

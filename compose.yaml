@@ -1,4 +1,4 @@
-name: vulnguard
+name: patchlens
 services:
   scanner-image:
     image: docker:28-cli
@@ -18,7 +18,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      VULNGUARD_SCAN_VOLUME: ${VULNGUARD_SCAN_VOLUME:-vulnguard-scan-input}
+      PATCHLENS_SCAN_VOLUME: ${PATCHLENS_SCAN_VOLUME:-${VULNGUARD_SCAN_VOLUME:-patchlens-scan-input}}
+      PATCHLENS_DATA_DIR: /data
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_DEFAULT_MODEL: ${OPENAI_DEFAULT_MODEL:-gpt-5.4}
       OPENAI_LOWER_MODEL: ${OPENAI_LOWER_MODEL:-gpt-5.4-mini}
@@ -27,6 +28,7 @@ services:
     volumes:
       - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
       - scan-input:/scan-input
+      - project-data:/data
     read_only: true
     tmpfs:
       - /tmp:rw,nosuid,noexec,size=256m,mode=1777
@@ -43,5 +45,7 @@ services:
       retries: 6
       start_period: 10s
 volumes:
+  project-data:
+    name: ${PATCHLENS_PROJECT_VOLUME:-patchlens-project-data}
   scan-input:
-    name: ${VULNGUARD_SCAN_VOLUME:-vulnguard-scan-input}
+    name: ${PATCHLENS_SCAN_VOLUME:-${VULNGUARD_SCAN_VOLUME:-patchlens-scan-input}}

@@ -7,7 +7,7 @@
 |---|---|---|
 | day10/mini_project_week2.txt | 구조/하네스/가드레일/태스크·TRACE의 네 요구 | mini-project-scope, presentation-guide |
 | day06/1. agent_loop.ipynb | run, run_budgeted, trace | Runtime 정지/사용량/도구 오류 처리 |
-| day07/4. planning.ipynb | make_plan, execute, plan_execute, trial | 허용 단계 계획과 구조화 결과, B/C 비교 |
+| day07/4. planning.ipynb | make_plan, execute, plan_execute, trial | 허용 단계 계획과 구조화 결과, 에이전트 비교 |
 | day08/9. topologies.ipynb | solo_peak/total, peaks/totals, 의존 단계 | 멀티에이전트 생략 근거 |
 | day08/5. harness_core.ipynb | CONFIG, call_tool, run, with_config | Budget·Runtime·Policy·Session·Trace 경계 |
 | day07/3. context_engineering.ipynb | compact/read_offload/read_span/search/show | 원문 제외·필수 근거 보존 payload |

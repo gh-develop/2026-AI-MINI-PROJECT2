@@ -19,7 +19,7 @@ def test_volume_shares_only_current_input_and_rules_and_cleans_on_error(
     rules.write_text(json.dumps({"rules": []}), encoding="utf-8")
     volume = tmp_path / "volume"
     volume.mkdir()
-    monkeypatch.setenv("VULNGUARD_SCAN_VOLUME", "test-input")
+    monkeypatch.setenv("PATCHLENS_SCAN_VOLUME", "test-input")
     monkeypatch.setattr(staging, "SCAN_ROOT", volume)
     monkeypatch.chdir(tmp_path)
     with pytest.raises(RuntimeError, match="CANCEL"):
@@ -38,7 +38,7 @@ def test_volume_shares_only_current_input_and_rules_and_cleans_on_error(
 
 
 def test_native_mounts_remain_read_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("VULNGUARD_SCAN_VOLUME", raising=False)
+    monkeypatch.delenv("PATCHLENS_SCAN_VOLUME", raising=False)
     rules = tmp_path / "rules.json"
     rules.write_text("{}")
     with staging.scanner_input(tmp_path, rules) as (mounts, config, path):
@@ -48,7 +48,7 @@ def test_native_mounts_remain_read_only(tmp_path: Path, monkeypatch: pytest.Monk
 
 
 def test_volume_option_injection_is_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("VULNGUARD_SCAN_VOLUME", "input,readonly=false")
+    monkeypatch.setenv("PATCHLENS_SCAN_VOLUME", "input,readonly=false")
     with pytest.raises(ValueError, match="INVALID_SCAN_VOLUME"):
         with staging.scanner_input(tmp_path, tmp_path / "rules.json"):
             pytest.fail("invalid volume was accepted")

@@ -1,8 +1,9 @@
 """단일 오케스트레이터가 명시적 계획을 실행하고 실패한 단계의 한계를 보존한다."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from app.context import compact, deduplicate
 from app.model import Model, OpenAIModel, configured
@@ -20,10 +21,11 @@ PLAN = [
     {"id": "S08", "goal": "결과와 한계 보고"},
 ]
 REMEDIATIONS = {"PARAMETERIZE", "VALIDATE_INPUT", "UPGRADE_DEPENDENCY", "REVIEW_CONFIGURATION"}
+PIPELINE = "agent"
 
 
 def review(
-    findings: list[dict[str, Any]], runtime: Runtime, model: Model, *, mode: str = "C",
+    findings: list[dict[str, Any]], runtime: Runtime, model: Model, *,
     tool_registry: dict[str, Callable[[], Any]] | None = None,
     untrusted_document: str | None = None,
 ) -> list[dict[str, Any]]:
@@ -57,7 +59,7 @@ def review(
                 raise ToolFailure("EVIDENCE_ARGUMENT")
             value = runtime.call("evidence.get", lambda: compact([known[args["finding_id"]]]))
             extra.append(value)
-        if requests and mode == "C":
+        if requests:
             continue
         rows = response.get("reviews", [])
         if not isinstance(rows, list):
@@ -80,7 +82,7 @@ def review(
 
 
 def run_scan(
-    source: Path, runtime: Runtime, *, mode: str = "C", model: Model | None = None,
+    source: Path, runtime: Runtime, *, model: Model | None = None,
     scanner: Callable[[Path, Runtime], list[dict[str, Any]]] = semgrep,
     snapshot: dict[str, Any] | None = None,
     sca_function: Callable[..., list[dict[str, Any]]] = sca,
@@ -93,21 +95,18 @@ def run_scan(
     partial = False
     llm = model or OpenAIModel()
     try:
+        if model is None and not configured():
+            raise ToolFailure("LLM_NOT_CONFIGURED")
         runtime.call("source.read", lambda: source.is_dir(), stage="S01")
         stages.append("S01")
         runtime.call("project.profile", lambda: {"languages": ["Java", "XML"]}, stage="S02")
         stages.append("S02")
-        runtime.emit("plan", stage="S03", stages=[p["id"] for p in PLAN], mode=mode)
+        plan = runtime.call("llm.plan", lambda: llm.request(
+            "plan", {"allowed_stages": [p["id"] for p in PLAN[3:]]}, runtime), stage="S03")
+        if plan.get("stages") != [p["id"] for p in PLAN[3:]]:
+            raise ToolFailure("INVALID_PLAN")
+        runtime.emit("plan", stage="S03", stages=[p["id"] for p in PLAN], pipeline=PIPELINE)
         stages.append("S03")
-        if mode == "C" and (model is not None or configured()):
-            try:
-                plan = runtime.call("llm.plan", lambda: llm.request(
-                    "plan", {"allowed_stages": [p["id"] for p in PLAN[3:]]}, runtime), stage="S03")
-                if plan.get("stages") != [p["id"] for p in PLAN[3:]]:
-                    raise ToolFailure("INVALID_PLAN")
-            except ToolFailure:
-                partial = True
-                failures.append("AI_PLAN_UNAVAILABLE_USING_FIXED_PLAN")
         operations: list[tuple[str, Callable[[], list[dict[str, Any]]]]] = [
             ("S04", lambda: runtime.call("semgrep.scan", lambda: scanner(source, runtime), stage="S04")),
             ("S05", lambda: sca_function(dependencies, runtime, snapshot)),
@@ -130,17 +129,11 @@ def run_scan(
                      reduced_bytes=len(str(reduced).encode()),
                      evidence_reference_count=sum(len(r.get("evidence_refs", [])) for r in findings))
         stages.append("S06")
-        if mode != "A":
-            if model is None and not configured(mode):
-                partial = True
-                failures.append("LLM_NOT_CONFIGURED")
-                runtime.emit("llm_skipped", reason="LLM_NOT_CONFIGURED", stage="S07")
-            else:
-                try:
-                    reviews = review(findings, runtime, llm, mode=mode)
-                except ToolFailure:
-                    partial = True
-                    failures.append("AI_REVIEW_UNAVAILABLE")
+        try:
+            reviews = review(findings, runtime, llm)
+        except ToolFailure:
+            partial = True
+            failures.append("AI_REVIEW_UNAVAILABLE")
         stages.append("S07")
         runtime.call("report.build", lambda: True, stage="S08")
         stages.append("S08")
@@ -153,7 +146,9 @@ def run_scan(
         runtime.stop_reason = "LLM_NOT_CONFIGURED" if failures == ["LLM_NOT_CONFIGURED"] else "PARTIAL_FAILURE"
         runtime.emit("stop", reason=runtime.stop_reason)
     status = "CANCELED" if runtime.stop_reason == "USER_CANCELED" else "PARTIAL" if partial else "COMPLETED"
-    return {"status": status, "stop_reason": runtime.stop_reason, "mode": mode,
+    if failures == ["LLM_NOT_CONFIGURED"]:
+        status = "NOT_READY"
+    return {"status": status, "stop_reason": runtime.stop_reason, "pipeline": PIPELINE,
             "plan": PLAN, "completed_stages": stages, "findings": findings,
             "dependencies": dependencies, "reviews": reviews, "limitations": failures,
             "usage": runtime.summary(), "trace": runtime.trace,

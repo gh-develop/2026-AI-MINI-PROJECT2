@@ -1,7 +1,6 @@
 PYTHON ?= python
-MODE ?= C
 
-.PHONY: test lint typecheck golden-validate golden-list eval eval-compare eval-report
+.PHONY: test lint typecheck golden-validate golden-list eval eval-report
 test:
 	$(PYTHON) -m pytest
 	cd frontend && npm test
@@ -16,8 +15,6 @@ golden-validate:
 golden-list:
 	$(PYTHON) -m evaluation.cli golden-list
 eval:
-	$(PYTHON) -m evaluation.cli run --mode $(MODE) $(if $(TASK),--task $(TASK)) $(if $(SUITE),--suite $(SUITE)) --output evaluation/results/run.json
-eval-compare:
-	$(PYTHON) -m evaluation.cli compare --output evaluation/results/compare.json
+	$(PYTHON) -m evaluation.cli run $(if $(TASK),--task $(TASK)) $(if $(SUITE),--suite $(SUITE)) --output evaluation/results/run.json
 eval-report:
 	$(PYTHON) -m evaluation.cli report --output evaluation/results/report.json

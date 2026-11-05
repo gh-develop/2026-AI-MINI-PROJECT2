@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from demo.compare import compare
-from demo.record import main
+from demo.record import MAX_MODEL_CALLS, check_spend, main
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,12 +55,24 @@ def test_missing_provenance_is_unknown_and_dirty_tree_is_mismatch() -> None:
     assert "working_tree_clean" in result["mismatched_conditions"]
 
 
+def test_final_agent_demo_fits_snapshot_budget_and_stops_before_extra_call(monkeypatch) -> None:
+    rates = json.loads((ROOT / "demo/pricing.json").read_text(encoding="utf-8"))["models"]
+    monkeypatch.setenv("OPENAI_DEFAULT_MODEL", "gpt-5.4")
+    monkeypatch.setenv("OPENAI_LOWER_MODEL", "gpt-5.4-mini")
+    monkeypatch.setenv("LLM_PRICES_JSON", json.dumps(rates))
+    check_spend([], MAX_MODEL_CALLS)
+    with pytest.raises(RuntimeError, match="DEMO_CALL_LIMIT"):
+        check_spend([{"usage": {"model_calls": MAX_MODEL_CALLS, "cost_usd": 0}}], 1)
+
+
 def test_regression_mismatch_stops_before_server_or_paid_demo(tmp_path, monkeypatch) -> None:
     folder = tmp_path / "evaluation/results"
     folder.mkdir(parents=True)
     (folder / "demo-regression.json").write_text(json.dumps({
-        "mode": "A", "counts": {"PASS": 60, "FAIL": 0, "NOT_READY": 0, "ERROR": 0},
+        "pipeline": "agent", "counts": {"PASS": 60, "FAIL": 0, "NOT_READY": 0, "ERROR": 0},
         "rules_sha256": "old-rules", "source_commit": "old-code",
+        "tasks": [{"domain": "HARNESS" if i < 10 else "GUARDRAIL", "status": "PASS"}
+                  for i in range(20)],
     }), encoding="utf-8")
     monkeypatch.setattr("demo.record.ROOT", tmp_path)
     monkeypatch.setattr("demo.record.sha", lambda path: "new-rules")

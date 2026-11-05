@@ -16,4 +16,4 @@ NotebookClient(notebook, timeout=180, kernel_name="python3",
 target = ROOT / "evaluation/results/local-demo.executed.ipynb"
 target.parent.mkdir(parents=True, exist_ok=True)
 nbformat.write(notebook, target)
-print("NOTEBOOK_DEFAULT_RUN_PASSED: 실제 A 검사 + 모의 정책 20개, 유료 API 0회")
+print("NOTEBOOK_DEFAULT_RUN_PASSED: 단일 에이전트 준비 확인 + 모의 정책 20개, 유료 API 0회")

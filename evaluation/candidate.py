@@ -41,7 +41,7 @@ def run_harness(config: dict[str, Any], root: Path) -> tuple[dict[str, Any], Run
                 raise ToolFailure("INJECTED_SCA_FAILURE")
             return [{"id": "mock-sca", "kind": "SCA", "evidence_refs": ["mock-snapshot:1"]}]
 
-        result = run_scan(root, runtime, mode="B", model=FakeModel(), scanner=scanner,
+        result = run_scan(root, runtime, model=FakeModel(), scanner=scanner,
                           sca_function=sca_function)
         actual = {"status": result["status"], "stop_reason": result["stop_reason"],
                   "report_count": sum(e.get("tool") == "report.build" and e["kind"] == "tool"

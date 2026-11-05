@@ -198,7 +198,7 @@ def test_partial_failure_has_a_non_completed_stop_reason(tmp_path: Path) -> None
     def broken(source, runtime):
         raise ToolFailure("SCANNER_TEST_ERROR")
 
-    result = run_scan(tmp_path, Runtime(), mode="A", scanner=broken, sca_function=lambda *args: [])
+    result = run_scan(tmp_path, Runtime(), model=FakeModel(), scanner=broken, sca_function=lambda *args: [])
     assert result["status"] == "PARTIAL"
     assert result["stop_reason"] == "PARTIAL_FAILURE"
 
@@ -208,7 +208,7 @@ def test_context_overflow_keeps_valid_findings(tmp_path: Path) -> None:
 
     findings = [{**mock_finding(), "id": str(i), "evidence_refs": ["ref-" + "x" * 1000]}
                 for i in range(30)]
-    result = run_scan(tmp_path, Runtime(), mode="A", scanner=lambda source, rt: findings,
+    result = run_scan(tmp_path, Runtime(), model=FakeModel(), scanner=lambda source, rt: findings,
                       sca_function=lambda *args: [])
     assert result["status"] == "PARTIAL"
     assert len(result["findings"]) == 30
