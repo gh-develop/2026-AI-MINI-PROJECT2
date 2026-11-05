@@ -13,6 +13,7 @@ from typing import Any, Literal
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.agent import run_scan
@@ -218,3 +219,10 @@ def demo_baseline() -> dict[str, Any]:
         raise HTTPException(404, "기준 실행 기록을 찾을 수 없습니다")
     result: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return result
+
+
+# 컨테이너에서는 빌드된 UI를 API와 같은 origin에서 제공한다.
+# 소스 실행 환경은 기존 Vite 개발 서버를 사용할 수 있다.
+UI_DIST = ROOT / "frontend" / "dist"
+if UI_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=UI_DIST, html=True), name="ui")

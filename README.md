@@ -14,37 +14,70 @@ DB 없이 Java/MyBatis 코드와 Maven 직접 의존성을 읽기 전용으로 �
 [발표 설명](docs/presentation-guide.md), [개발 결과](docs/implementation-progress.md), [이번 범위](docs/mini-project-scope.md), [평가 계약](evaluation/golden/SCHEMA.md), [검수 기록](evaluation/golden/review_log.md)을 확인한다.
 원본 명세는 docs/VULNGUARD_AI_CODEX_DEVELOPMENT_SPEC.md에 보존했다. 원격 작업과 DB 제외는 최신 사용자 요청을 따른다.
 
-## 실행 환경
+## 공통 실행 — Windows · macOS · Linux
 
-Python 3.12, Node 24 LTS, npm, Docker가 필요하다. Docker는 Semgrep 격리에만 사용하며 DB/Compose는 없다.
+기본 실행은 Docker Compose로 통일했다. Python, Node, npm을 PC에 따로 설치할 필요가 없다. 컨테이너 안에서 Python 3.12와 Node 24.22.2로 설치·빌드하고, 빌드된 React 화면을 FastAPI와 같은 주소에서 제공한다.
 
-Windows PowerShell:
+### 1. Docker 설치
 
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements.lock.txt
-.\.venv\Scripts\python.exe -m pip install -e "./backend[dev]"
-docker pull semgrep/semgrep:1.183.0
-cd frontend
-npm ci --ignore-scripts
-cd ..
+| 환경 | 준비 방법 |
+|---|---|
+| Windows | [Docker Desktop 설치](https://docs.docker.com/desktop/setup/install/windows-install/). WSL 2 안내를 완료하고 Linux 컨테이너 모드로 실행한다. |
+| MacBook / macOS | [Docker Desktop 설치](https://docs.docker.com/desktop/setup/install/mac-install/). Apple Silicon(M 시리즈) / Intel 중 맞는 설치 파일을 선택한다. |
+| Linux | [Docker Engine](https://docs.docker.com/engine/install/)과 [Compose 플러그인](https://docs.docker.com/compose/install/linux/)을 설치한다. Docker Desktop도 사용할 수 있다. |
+
+Docker Desktop을 설치했다면 앱을 실행하고 엔진이 준비될 때까지 기다린다. 새 터미널에서 다음 두 명령이 성공해야 한다.
+
+```text
+docker version
+docker compose version
 ```
 
-두 터미널에서 각각 실행:
+Docker Engine 26 이상과 Compose v2.24 이상을 사용한다. Windows PowerShell, macOS Terminal(zsh), Linux bash에서 아래 명령을 동일하게 실행한다.
 
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+### 2. 프로젝트 실행
+
+Git으로 저장소를 내려받거나 GitHub의 Download ZIP으로 내려받아 압축을 푼 다음, `compose.yaml`이 있는 프로젝트 폴더에서 실행한다. 기존 작업 폴더를 사용한다면 변경 사항을 보존한 뒤 원격 최신 내용을 반영한다.
+
+```text
+docker compose up --build
 ```
 
-```powershell
-cd frontend
-npm run dev
+처음에는 Python/Node 의존성 설치와 고정 Semgrep 이미지 다운로드에 인터넷 연결과 시간이 필요하다. 준비가 끝나면 브라우저에서 **http://127.0.0.1:8000**을 연다. API 문서는 http://127.0.0.1:8000/docs 이다. A 모드는 API 키 없이 사용할 수 있다.
+
+백그라운드에서 준비 완료까지 기다리며 실행하려면:
+
+```text
+docker compose up --build --wait --wait-timeout 180
+docker compose ps
 ```
 
-UI http://127.0.0.1:5173 · API http://127.0.0.1:8000/docs. Ctrl+C로 종료.
-Linux/macOS에서는 python3 -m venv .venv와 .venv/bin/python을 사용한다.
+종료할 때는 실행 터미널에서 Ctrl+C를 누르고 다음 명령으로 컨테이너와 임시 분석 볼륨을 정리한다. 분석 기록은 메모리 기반이므로 재시작하면 사라진다.
 
-기본 A 모드는 키 없이 실제 Semgrep + 고정 예제 SCA 또는 OSV로 분석한다. C 모드의 실제 AI 실행은 환경에 OPENAI_API_KEY, OPENAI_DEFAULT_MODEL, OPENAI_LOWER_MODEL을 설정해야 한다. .env.example은 설명용이며 자동 로드하지 않는다. PowerShell의 $env:변수명 / Linux export로 설정한다. 키는 저장소나 입력창에 넣지 않는다.
+```text
+docker compose down --volumes
+```
+
+### 3. 선택: 실제 AI 사용
+
+A 모드에는 설정이 필요 없다. B/C 모드를 사용하려면 프로젝트 루트에 `.env` 파일을 만들고 `.env.example`의 변수명을 참고해 키와 모델을 설정한 뒤 앱을 다시 생성한다. `.env`는 Git과 Docker 빌드 컨텍스트에서 제외된다. Compose가 `.env`를 읽어 필요한 변수만 앱에 전달한다. 키를 README·소스·입력창에 넣지 않는다.
+
+```text
+docker compose up --build --force-recreate --wait --wait-timeout 180
+```
+
+### 실행 조건과 문제 해결
+
+- 지원 목표는 Docker로 Linux 컨테이너를 실행할 수 있는 Windows, Intel/Apple Silicon macOS, Linux PC다. Docker가 금지된 PC, 가상화 미지원 환경, Windows 컨테이너 모드, 원격 Docker daemon은 이 경로의 지원 대상에 포함하지 않는다.
+- 앱 이미지는 호스트 CPU에 맞게 빌드한다. Semgrep은 같은 `linux/amd64` 이미지로 고정했다. Apple Silicon에서는 Docker Desktop의 x86 에뮬레이션이 필요하며 첫 분석이 더 느릴 수 있다. Linux ARM64에서는 별도로 amd64 에뮬레이션을 준비해야 한다.
+- `Cannot connect to the Docker daemon`: Docker Desktop/Engine 실행 상태와 `docker version`의 Server 응답을 확인한다.
+- `port is already allocated`: 8000 포트를 사용하는 기존 프로그램을 종료한 뒤 다시 실행한다.
+- 앱이 unhealthy이거나 분석이 실패하면 `docker compose logs app scanner-image`로 확인한다. 키가 설정된 환경에서는 `docker compose config`의 전체 출력을 공유하지 않는다.
+- 이 구성은 신뢰하는 개발 저장소를 로컬에서 실행하기 위한 것이다. 앱이 스캐너 컨테이너를 생성하기 위해 Docker 소켓에 접근하므로 Docker daemon 권한을 가진다. 포트는 `127.0.0.1`에만 바인딩하며 공개 서버 배포용으로 사용하지 않는다.
+- 분석 대상에는 Docker 소켓을 전달하지 않는다. 이번 입력과 규칙만 별도 볼륨 하위 경로로 읽기 전용 공유하고, Semgrep의 비루트·네트워크 차단·읽기 전용 루트·CPU/메모리/PID 제한을 유지한다. 정상/오류 종료 시 입력 복사본을 정리한다. 강제 전원 종료 후 남은 입력은 `docker compose down --volumes`로 삭제한다.
+- Linux에서 Docker 소켓이 기본 위치와 다르면 `.env`의 `DOCKER_SOCKET_PATH`로 실제 소켓 경로를 지정할 수 있다.
+
+직접 Python/Node를 설치해 개발하거나 주피터 노트북을 실행하는 방법은 [수동 개발 환경](docs/manual-development.md)과 [로컬 시연 안내](docs/local-demo.md)를 참고한다.
 
 ## 화면에서 확인할 순서
 
@@ -56,6 +89,15 @@ Linux/macOS에서는 python3 -m venv .venv와 .venv/bin/python을 사용한다.
 6. ZIP 입력은 8MB/200개 파일 이하 Java/XML/MD/TXT/JSON만 허용한다. 비공개 프로젝트의 외부 AI 전송은 별도 동의가 필요하다.
 
 ## 실제 평가
+
+Compose 앱에서 공통 명령으로 실행하려면:
+
+```text
+docker compose exec app python -m evaluation.cli golden-validate
+docker compose exec app python -m evaluation.cli run --mode A --output /tmp/run.json
+```
+
+아래 명령은 수동 개발 환경용이다.
 
 ```powershell
 .\scripts\evaluate.ps1 golden-validate
@@ -122,7 +164,7 @@ B/C 합계 최대 160회 모델 호출, 각 탐지 태스크당 30,000토큰/120
 | OPENAI_JUDGE_MODEL | gpt-5.5 | 예약 설정, 골든셋은 고정 정답으로 결정론적 채점 |
 
 API 키는 모델별로 따로 저장하지 않고 OPENAI_API_KEY 하나를 요청 인증에 사용한다. 모델별 실제 사용 권한은 해당 API 계정에 따라 다르며 이 변경에서 실계정 호출은 하지 않았다.
-OPENAI_API_KEY가 비어 있으면 실제 AI 호출은 없다. .env.example은 변수 예시이며 자동 로드하지 않는다. 앱은 실행 환경변수를 읽는다.
+OPENAI_API_KEY가 비어 있으면 실제 AI 호출은 없다. .env.example은 변수 예시다. Compose는 루트 .env를 읽어 필요한 변수를 앱에 전달한다. 수동 실행은 환경변수를 직접 설정한다.
 
 계획은 DEFAULT → 기존 OPENAI_MODEL 순서로 선택한다. 검토는 LOWER → DEFAULT → 기존 OPENAI_MODEL 순서다. 따라서 기존 단일 모델 설정도 사용할 수 있다. LOWER만 있으면 B는 준비되지만, 계획 모델 없는 C는 미준비다.
 

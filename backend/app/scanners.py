@@ -16,24 +16,33 @@ import httpx
 
 from app.runtime import Runtime, ToolFailure
 from app.safety import checked_tree
+from app.scanner_input import scanner_input
 
 IMAGE = "semgrep/semgrep:1.183.0"
 RULES = Path(__file__).resolve().parents[2] / "scanner" / "rules.json"
 
 
 def semgrep(root: Path, runtime: Runtime) -> list[dict[str, Any]]:
-    checked_tree(root)
+    runtime.check()
+    with scanner_input(root, RULES) as (mounts, config, scan_path):
+        runtime.check()
+        return _semgrep(runtime, mounts, config, scan_path)
+
+
+def _semgrep(
+    runtime: Runtime, mounts: list[str], config: str, scan_path: str,
+) -> list[dict[str, Any]]:
     name = "vulnguard-" + uuid.uuid4().hex
     # 고정 argv만 사용하며 분석 대상의 빌드나 테스트를 실행하지 않는다.
-    args = ["docker", "run", "--rm", "--pull=never", "--name", name,
+    args = ["docker", "run", "--rm", "--pull=never", "--platform=linux/amd64", "--name", name,
             "--network=none", "--read-only", "--user=1000:1000", "--cap-drop=ALL",
             "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=768m", "--cpus=1",
             "--tmpfs=/tmp:rw,nosuid,noexec,size=128m,uid=1000,gid=1000,mode=1777",
             "-e", "HOME=/tmp", "-e", "SEMGREP_SEND_METRICS=off",
-            "-v", f"{root.resolve()}:/src:ro", "-v", f"{RULES.resolve()}:/rules.json:ro",
+            *mounts,
             "--workdir=/tmp", "--entrypoint=semgrep", IMAGE, "scan", "--oss-only",
-            "--config=/rules.json", "--json", "--metrics=off", "--disable-version-check",
-            "--no-git-ignore", "--jobs=1", "--timeout=5", "--max-memory=256", "/src"]
+            f"--config={config}", "--json", "--metrics=off", "--disable-version-check",
+            "--no-git-ignore", "--jobs=1", "--timeout=5", "--max-memory=256", scan_path]
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         process = subprocess.Popen(args, stdout=stdout, stderr=stderr)
         try:
@@ -59,7 +68,7 @@ def semgrep(root: Path, runtime: Runtime) -> list[dict[str, Any]]:
             process.wait(timeout=10)
     findings = []
     for match in raw.get("results", []):
-        path = str(match["path"]).removeprefix("/src/")
+        path = str(match["path"]).removeprefix(scan_path + "/")
         if path.startswith("/") or ".." in Path(path).parts:
             raise ToolFailure("SCANNER_PATH")
         metadata = match["extra"].get("metadata", {})

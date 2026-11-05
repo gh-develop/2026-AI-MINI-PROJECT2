@@ -1,0 +1,47 @@
+name: vulnguard
+services:
+  scanner-image:
+    image: docker:28-cli
+    network_mode: none
+    entrypoint: ["docker"]
+    command: ["pull", "--platform=linux/amd64", "semgrep/semgrep:1.183.0"]
+    volumes:
+      - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  app:
+    build: .
+    depends_on:
+      scanner-image:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      VULNGUARD_SCAN_VOLUME: ${VULNGUARD_SCAN_VOLUME:-vulnguard-scan-input}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_DEFAULT_MODEL: ${OPENAI_DEFAULT_MODEL:-gpt-5.4}
+      OPENAI_LOWER_MODEL: ${OPENAI_LOWER_MODEL:-gpt-5.4-mini}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      LLM_PRICES_JSON: ${LLM_PRICES_JSON:-}
+    volumes:
+      - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+      - scan-input:/scan-input
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=256m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 128
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, urllib.request; r=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=6)); assert r['status']=='ok' and r['scanner_ready']"]
+      interval: 10s
+      timeout: 8s
+      retries: 6
+      start_period: 10s
+volumes:
+  scan-input:
+    name: ${VULNGUARD_SCAN_VOLUME:-vulnguard-scan-input}

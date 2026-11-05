@@ -1,5 +1,16 @@
 # 구현 진행 기록
 
+## 공통 로컬 실행 환경 — 2026-11-05
+
+Windows/macOS/Linux에서 호스트 Python/Node 설치 없이 실행하는 Docker Compose 경로를 추가했다. 관련 범위는 FR-007(실행 환경)과 기존 스캐너 격리 유지이며 새 분석 기능을 완료했다고 주장하지 않는다. DB·운영 배포는 제외한다.
+
+변경 파일: Dockerfile, compose.yaml, .dockerignore, backend/app/main.py, backend/app/scanner_input.py, backend/app/scanners.py, backend/tests/test_scanner_input.py, scripts/smoke_compose.py, .github/workflows/portable.yml, README.md, docs/manual-development.md, docs/mini-project-scope.md, .env.example, docs/implementation-progress.md.
+
+UI를 API와 같은 origin에서 제공하고 로컬 8000 포트만 공개한다. 호스트 경로 바인드 대신 Docker named volume의 이번 입력 하위 경로만 스캐너에 읽기 전용 마운트한다. 스캐너는 amd64 이미지로 고정하고 비루트/네트워크 차단/자원 제한/취소 정리를 유지한다. 앱은 컨테이너 생성을 위해 Docker 소켓 권한을 가지므로 신뢰하는 로컬 PC에서만 사용한다.
+
+검증 계획: GitHub Actions의 Windows/macOS/Linux Python 회귀 테스트, Linux amd64/arm64 Compose 빌드와 실제 UI/내장 취약·안전 입력/ZIP/승인/입력 복사본 정리 smoke. 유료 LLM 호출은 실행하지 않는다. 현재 결과는 Actions 실행 후 갱신한다. 실제 Windows/macOS Docker Desktop GUI 설치·기동은 CI에서 검증하지 못하며, Docker 미지원 환경과 원격 daemon은 지원 대상이 아니다.
+
+
 ## 현재 상태 — 네 요구사항을 연결한 미니 구현
 
 DB 없는 계획 후 실행·예산/압축·도구 권한/승인·공격/골든셋 평가를 연결했다. 이전 Phase 0 수치는 아래 이력으로 보존한다.
