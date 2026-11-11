@@ -86,6 +86,8 @@ const labels: Record<string, string> = {
   PASS: '통과',
   FAIL: '실패',
   ERROR: '오류',
+  NOT_APPLICABLE: '적용 대상 없음',
+  SKIPPED: '미실행',
 }
 export function Status({ value }: { value?: string }) {
   return (

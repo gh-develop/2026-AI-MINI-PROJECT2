@@ -21,6 +21,7 @@
 **/.mypy_cache
 **/.ruff_cache
 evaluation/results/**
+evaluation/datasets/**/private/**
 demo/results/**
 **/.env
 **/.env.*

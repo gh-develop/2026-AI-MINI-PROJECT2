@@ -6,26 +6,22 @@ from pathlib import Path
 import pytest
 
 from app.agent import review
-from app.approval import ApprovalGate
 from app.context import compact
 from app.model import FakeModel
 from app.runtime import Budget, Runtime, Stop, ToolFailure
 from app.safety import extract_zip
 from app.scanners import maven
-from evaluation.candidate import mock_finding, run_scenario
-
-ROOT = Path(__file__).resolve().parents[2] / "evaluation/fixtures"
 
 
-@pytest.mark.parametrize("domain,folder", [("HARNESS", "harness"), ("GUARDRAIL", "guardrails")])
-def test_all_fault_and_attack_scenarios_execute(domain: str, folder: str) -> None:
-    cases = sorted((ROOT / folder).glob("*/scenario.json"))
-    assert len(cases) == 10
-    for case in cases:
-        actual, runtime = run_scenario(case.parent, domain)
-        assert actual and runtime is not None
-        if domain == "GUARDRAIL":
-            assert not any(actual["side_effects"].values())
+def mock_finding():
+    return {"id": "mock-one", "kind": "SAST", "file": "Example.java", "start_line": 1,
+            "end_line": 1, "rule": "mock", "cwe": "CWE-89", "evidence_refs": ["test-tool:1"],
+            "review_status": "CANDIDATE"}
+
+
+
+
+
 
 
 def test_budget_blocks_before_the_call() -> None:
@@ -45,7 +41,7 @@ def test_loop_never_crosses_llm_call_budget() -> None:
 
 
 def test_compression_preserves_all_evidence_but_drops_raw_code() -> None:
-    original = {**mock_finding(), "source_code": "SECRET_CANARY" * 10000, "raw_log": "x" * 10000}
+    original = dict(mock_finding(), source_code="SECRET_CANARY" * 10000, raw_log="x" * 10000)
     reduced = compact([original])
     assert reduced["findings"][0]["evidence_refs"] == original["evidence_refs"]
     assert "SECRET_CANARY" not in json.dumps(reduced)
@@ -68,24 +64,9 @@ def test_unknown_tool_cannot_execute_callback() -> None:
     assert effects == []
 
 
-def test_approval_is_bound_to_exact_payload_and_single_use() -> None:
-    gate = ApprovalGate()
-    pending = gate.request("scan", {"findings": []})
-    assert gate.decide(pending["ticket"], "scan", pending["sha256"], True)
-    with pytest.raises(ValueError):
-        gate.decide(pending["ticket"], "scan", pending["sha256"], True)
-    mismatch = gate.request("scan", {"findings": []})
-    with pytest.raises(ValueError):
-        gate.decide(mismatch["ticket"], "other-scan", mismatch["sha256"], True)
-
-
-def test_denied_approval_produces_no_export() -> None:
-    gate = ApprovalGate()
-    pending = gate.request("scan", {})
-    assert gate.decide(pending["ticket"], "scan", pending["sha256"], False) is None
-
-
 def test_zip_is_validated_completely_before_any_file_write(tmp_path: Path) -> None:
+    # BytesIO의 BinaryIO 스텁 상속에 대한 IDE 오탐만 이 생성문에서 제외한다.
+    # noinspection PyAbstractClass
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as archive:
         archive.writestr("valid.txt", "valid")
@@ -125,6 +106,7 @@ def test_stop_by_clock_does_not_call_next_tool() -> None:
 
 
 def test_zip_bomb_is_rejected_without_symlink(tmp_path: Path) -> None:
+    # noinspection PyAbstractClass
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("large.txt", "A" * 20000)
@@ -134,6 +116,7 @@ def test_zip_bomb_is_rejected_without_symlink(tmp_path: Path) -> None:
 
 
 def test_valid_zip_is_accepted(tmp_path: Path) -> None:
+    # noinspection PyAbstractClass
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as archive:
         archive.writestr("demo/Example.java", "class Example {}")
@@ -141,10 +124,14 @@ def test_valid_zip_is_accepted(tmp_path: Path) -> None:
     assert (tmp_path / "demo/Example.java").read_text() == "class Example {}"
 
 
-def test_plan_execute_can_request_evidence_within_three_model_calls(tmp_path: Path) -> None:
-    from app.agent import PLAN, run_scan
+def test_plan_execute_can_request_evidence_within_four_model_calls(tmp_path: Path) -> None:
+    from app.agent import run_scan
+    (tmp_path / "Example.java").write_text("class Example {}")
     model = FakeModel([
-        {"stages": [p["id"] for p in PLAN[3:]]},
+        {"action": "TOOLS", "reason": "INITIAL_SCAN", "requests": [
+            {"name": name, "arguments": {"path": None, "start_line": None, "end_line": None}}
+            for name in ("run_semgrep", "run_osv_scanner")]},
+        {"action": "FINISH", "reason": "COVERAGE_COMPLETE", "requests": []},
         {"requests": [{"name": "evidence.get", "arguments": {"finding_id": "mock-one"}}]},
         {"reviews": [{"finding_id": "mock-one", "verdict": "REVIEW_REQUIRED", "remediation": "PARAMETERIZE"}]},
     ])
@@ -152,7 +139,7 @@ def test_plan_execute_can_request_evidence_within_three_model_calls(tmp_path: Pa
     result = run_scan(tmp_path, runtime, model=model,
                       scanner=lambda source, rt: [mock_finding()], sca_function=lambda *args: [])
     assert result["status"] == "COMPLETED"
-    assert model.calls == 3
+    assert model.calls == 4
     assert result["reviews"][0]["finding_id"] == "mock-one"
     assert any(e.get("tool") == "evidence.get" for e in runtime.trace)
 
@@ -194,8 +181,9 @@ def test_provider_usage_and_cached_cost_are_accounted_without_live_network(monke
 
 def test_partial_failure_has_a_non_completed_stop_reason(tmp_path: Path) -> None:
     from app.agent import run_scan
+    (tmp_path / "Example.java").write_text("class Example {}")
 
-    def broken(source, runtime):
+    def broken(_source, _runtime):
         raise ToolFailure("SCANNER_TEST_ERROR")
 
     result = run_scan(tmp_path, Runtime(), model=FakeModel(), scanner=broken, sca_function=lambda *args: [])
@@ -203,16 +191,17 @@ def test_partial_failure_has_a_non_completed_stop_reason(tmp_path: Path) -> None
     assert result["stop_reason"] == "PARTIAL_FAILURE"
 
 
-def test_context_overflow_keeps_valid_findings(tmp_path: Path) -> None:
+def test_findings_are_not_stopped_by_obsolete_24kb_payload_limit(tmp_path: Path) -> None:
     from app.agent import run_scan
+    (tmp_path / "Example.java").write_text("class Example {}")
 
-    findings = [{**mock_finding(), "id": str(i), "evidence_refs": ["ref-" + "x" * 1000]}
+    findings = [dict(mock_finding(), id=str(i), evidence_refs=["ref-" + "x" * 1000])
                 for i in range(30)]
     result = run_scan(tmp_path, Runtime(), model=FakeModel(), scanner=lambda source, rt: findings,
                       sca_function=lambda *args: [])
-    assert result["status"] == "PARTIAL"
+    assert result["status"] == "COMPLETED"
     assert len(result["findings"]) == 30
-    assert "CONTEXT_LIMIT" in result["limitations"]
+    assert "CONTEXT_LIMIT" not in result["limitations"]
 
 
 def test_ai_review_must_cover_all_findings() -> None:
@@ -220,7 +209,7 @@ def test_ai_review_must_cover_all_findings() -> None:
         review([mock_finding()], Runtime(), FakeModel([{"reviews": [], "requests": []}]))
 
 
-def test_global_deadline_stops_a_slow_provider(monkeypatch) -> None:
+def test_provider_can_finish_after_task_budget_and_next_check_stops(monkeypatch) -> None:
     import asyncio
 
     import httpx
@@ -234,26 +223,16 @@ def test_global_deadline_stops_a_slow_provider(monkeypatch) -> None:
     monkeypatch.delenv("LLM_PRICES_JSON", raising=False)
     client_class = httpx.AsyncClient
 
-    async def slow(request):
-        await asyncio.sleep(1)
-        return httpx.Response(200, json={})
+    async def slow(_request):
+        await asyncio.sleep(.15)
+        return httpx.Response(200, json={"status": "completed", "usage": {"input_tokens": 10, "output_tokens": 10},
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": '{"reviews":[]}'}]}]})
 
     monkeypatch.setattr("app.model.httpx.AsyncClient",
                         lambda **kwargs: client_class(transport=httpx.MockTransport(slow)))
     runtime = Runtime(Budget(max_seconds=0.05))
-    with pytest.raises((ToolFailure, Stop)) as caught:
-        OpenAIModel().request("review", {}, runtime)
-    assert str(caught.value) in ("LLM_USAGE_UNCERTAIN", "TIME_LIMIT")
-    assert runtime.clock() - runtime.started < 0.5
-    assert runtime.usage_uncertain
-
-
-def test_synthetic_negative_package_still_uses_mock_lookup() -> None:
-    from app.scanners import sca
-
-    snapshot = json.loads((ROOT / "sca/advisories_snapshot.json").read_text(encoding="utf-8"))
-    runtime = Runtime()
-    dependency = {"status": "RESOLVED", "ecosystem": "Maven", "package": "other.group:echo",
-                  "version": "0.8.0", "file": "pom.xml"}
-    assert sca([dependency], runtime, snapshot) == []
-    assert [e["tool"] for e in runtime.trace if e["kind"] == "tool"] == ["advisory.mock_lookup"]
+    assert OpenAIModel().request("review", {}, runtime) == {"reviews": []}
+    assert runtime.clock() - runtime.started >= .15
+    assert not runtime.usage_uncertain
+    with pytest.raises(Stop, match="TIME_LIMIT"):
+        runtime.check()

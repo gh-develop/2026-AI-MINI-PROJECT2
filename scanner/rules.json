@@ -1,6 +1,65 @@
 {
   "rules": [
     {
+      "id": "python-shell-execution",
+      "languages": ["python"],
+      "severity": "WARNING",
+      "message": "셸 실행 후보: 입력 검증과 호출 맥락을 검토하세요.",
+      "metadata": {"cwe": "CWE-78"},
+      "pattern-either": [
+        {"pattern": "os.system(...)"},
+        {"pattern": "subprocess.run(..., shell=True, ...)"},
+        {"pattern": "subprocess.Popen(..., shell=True, ...)"}
+      ]
+    },
+    {
+      "id": "python-dynamic-eval",
+      "languages": ["python"],
+      "severity": "WARNING",
+      "message": "동적 코드 평가 후보: 외부 입력 사용 여부를 검토하세요.",
+      "metadata": {"cwe": "CWE-95"},
+      "pattern": "eval(...)"
+    },
+    {
+      "id": "python-formatted-sql",
+      "languages": ["python"],
+      "severity": "WARNING",
+      "message": "동적 SQL 구성 후보: 매개변수 바인딩 여부를 검토하세요.",
+      "metadata": {"cwe": "CWE-89"},
+      "pattern-either": [
+        {"pattern": "$CURSOR.execute($SQL + $INPUT, ...)"},
+        {"pattern": "$CURSOR.execute(f\"...\", ...)"}
+      ]
+    },
+    {
+      "id": "javascript-dynamic-eval",
+      "languages": ["javascript", "typescript"],
+      "severity": "WARNING",
+      "message": "동적 코드 평가 후보: 외부 입력 사용 여부를 검토하세요.",
+      "metadata": {"cwe": "CWE-95"},
+      "pattern": "eval(...)"
+    },
+    {
+      "id": "javascript-shell-execution",
+      "languages": ["javascript", "typescript"],
+      "severity": "WARNING",
+      "message": "셸 실행 후보: 입력 검증과 호출 맥락을 검토하세요.",
+      "metadata": {"cwe": "CWE-78"},
+      "pattern-either": [
+        {"pattern": "require('child_process').exec(...)"},
+        {"pattern": "$CHILD.exec($INPUT + $REST, ...)"},
+        {"pattern": "$CHILD.execSync($INPUT + $REST, ...)"}
+      ]
+    },
+    {
+      "id": "javascript-dynamic-sql",
+      "languages": ["javascript", "typescript"],
+      "severity": "WARNING",
+      "message": "동적 SQL 구성 후보: 매개변수 바인딩 여부를 검토하세요.",
+      "metadata": {"cwe": "CWE-89"},
+      "pattern": "$DB.query($SQL + $INPUT, ...)"
+    },
+    {
       "id": "jdbc-sqli",
       "languages": [
         "java"

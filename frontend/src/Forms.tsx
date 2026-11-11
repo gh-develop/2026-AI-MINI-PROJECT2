@@ -84,7 +84,8 @@ export function NewProject({
             />
           </label>
           <p className="field-help">
-            Java / XML 소스를 포함한 ZIP을 올려 주세요. MD·TXT·JSON 파일도 함께 포함할 수 있습니다.
+            UTF-8 텍스트 소스·lock 파일·SBOM을 포함한 프로젝트 ZIP을 올려 주세요.
+            의존성 파일만 있는 프로젝트도 등록할 수 있습니다. 검사 미지원 파일은 보고서에 표시됩니다.
             코드는 이 PC에 저장되며, 등록 후 검사를 시작할 수 있습니다.
           </p>
           {error && (
@@ -122,16 +123,17 @@ export function ScanConsent({
     <Modal title="프로젝트 검사" onClose={onClose}>
       <div className="modal-body">
         <p>
-          <strong>{name}</strong>의 코드와 직접 의존성을 분석합니다.
+          <strong>{name}</strong>의 코드와 확인 가능한 의존성을 분석합니다.
         </p>
         <div className="pipeline-steps">
-          계획 수립 <Icon name="chevron" size={13} /> 코드·의존성 검사{' '}
-          <Icon name="chevron" size={13} /> AI 검토
+          프로젝트 파악 <Icon name="chevron" size={13} /> AI 도구 선택·검사·재판단{' '}
+          <Icon name="chevron" size={13} /> 근거 검토
         </div>
         <p className="field-help">
-          AI 검토를 위해 파일 경로·줄 번호·취약점 유형·패키지 정보 등 검사 결과를 OpenAI API로
-          전송합니다. 소스 본문과 ZIP 전체는 AI 입력에 포함하지 않습니다. 실제 모델 사용 비용이
-          발생할 수 있습니다.
+          프로젝트의 파일 목록·언어·의존성 정보와 검사 결과를 OpenAI API로 전송합니다.
+          AI가 추가 확인을 요청하면 소스 또는 의존성 파일의 최소 발췌(한 번에 최대 40줄)를
+          전송할 수 있습니다. 시크릿이 포함된 프로젝트는 업로드 전에 제거해 주세요.
+          실제 모델 사용 비용이 발생할 수 있습니다.
         </p>
         <label className="check-field">
           <input
@@ -139,7 +141,7 @@ export function ScanConsent({
             checked={consent}
             onChange={(event) => setConsent(event.target.checked)}
           />
-          이 프로젝트의 검사 결과 정보를 OpenAI에 보내 검토받는 데 동의합니다.
+          프로젝트 정보·검사 결과·필요한 최소 소스 발췌를 OpenAI에 보내는 데 동의합니다.
         </label>
       </div>
       <div className="modal-footer">

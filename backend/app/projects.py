@@ -5,7 +5,7 @@ import json
 import secrets
 import sqlite3
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -14,10 +14,10 @@ DEFAULTS = {
               "description": "SQL Injection · 경로 탐색 · XSS의 취약/안전 사례 6개",
               "origin": "OWASP BenchmarkJava v1.2 · commit 0119da4",
               "source_url": "https://github.com/OWASP-Benchmark/BenchmarkJava/tree/0119da404a3418bc337beb529b72ae755f018f97"},
-    "jdbc": {"name": "JDBC SQL Injection", "path": "evaluation/fixtures/sast/jdbc_sqli_vulnerable",
+    "jdbc": {"name": "JDBC SQL Injection", "path": "demo/inputs/jdbc",
              "description": "사용자 입력을 SQL 문자열에 결합하는 교육용 취약 예제",
              "origin": "프로젝트 내부 교육용 코드", "source_url": ""},
-    "jdbc-safe": {"name": "JDBC Parameter Binding", "path": "evaluation/fixtures/sast/jdbc_sqli_safe",
+    "jdbc-safe": {"name": "JDBC Parameter Binding", "path": "demo/inputs/jdbc-safe",
                   "description": "PreparedStatement 매개변수 바인딩을 사용하는 안전 대조 예제",
                   "origin": "프로젝트 내부 교육용 코드", "source_url": ""},
     "log4j": {"name": "Log4j 2.14.1", "path": "demo/inputs/sca",
@@ -28,7 +28,7 @@ DEFAULTS = {
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class ProjectStore:
@@ -36,18 +36,9 @@ class ProjectStore:
         directory.mkdir(parents=True, exist_ok=True)
         self.path = directory / "projects.sqlite3"
         with self.connect() as db:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS projects (
-                    id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL,
-                    sample TEXT UNIQUE, filename TEXT, source BLOB, created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS scans (
-                    id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id)
-                    ON DELETE CASCADE, status TEXT NOT NULL, created_at TEXT NOT NULL,
-                    finished_at TEXT, report TEXT
-                );
-                CREATE INDEX IF NOT EXISTS scans_project ON scans(project_id, created_at);
-            """)
+            migrations = Path(__file__).resolve().parents[1] / "migrations"
+            for name in ("000_projects.sql", "001_markdown_reports.sql"):
+                db.executescript((migrations / name).read_text(encoding="utf-8"))
             for key, value in DEFAULTS.items():
                 db.execute("INSERT OR IGNORE INTO projects VALUES (?, ?, ?, ?, NULL, NULL, ?)",
                            (key, value["name"], value["description"], key, now()))
@@ -112,8 +103,10 @@ class ProjectStore:
 
     @staticmethod
     def scan_row(row: sqlite3.Row) -> dict[str, Any]:
-        report = json.loads(row["report"]) if row["report"] else None
-        findings = report.get("findings", []) if report else []
+        report: dict[str, Any] = json.loads(row["report"]) if row["report"] else {}
+        findings: list[dict[str, Any]] = report.get("findings", [])
+        if not isinstance(findings, list):
+            raise ValueError("INVALID_SCAN_FINDINGS")
         return {"scan_id": row["id"], "project_id": row["project_id"], "status": row["status"],
                 "created_at": row["created_at"], "finished_at": row["finished_at"],
                 "finding_count": len(findings) if report else None,

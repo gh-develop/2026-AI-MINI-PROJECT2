@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, date, type Project, type Scan } from './api'
 import { Findings, ReportDetails } from './Findings'
+import ReportDocuments from './ReportDocuments'
 import { ScanConsent } from './Forms'
 import { Empty, Icon, Modal, RouteLink, Status } from './ui'
 
-type Tab = 'issues' | 'files' | 'history' | 'settings'
+type Tab = 'issues' | 'files' | 'history' | 'reports' | 'settings'
 type SourceFile = { path: string; size: number }
 type Preview = { path: string; content: string; truncated: boolean }
 export default function ProjectDetail({
@@ -215,6 +216,7 @@ export default function ProjectDetail({
             { id: 'issues', label: '이슈', count: report?.findings.length },
             { id: 'files', label: '소스 파일', count: files.length },
             { id: 'history', label: '검사 이력', count: history.length },
+             { id: 'reports', label: '보고서' },
             { id: 'settings', label: '프로젝트 정보' },
           ] as const
         ).map((item) => (
@@ -263,7 +265,7 @@ export default function ProjectDetail({
               <div className="scan-progress">
                 <div className="spinner" />
                 <h3>에이전트가 프로젝트를 분석하고 있습니다</h3>
-                <p>계획 수립 → 코드·의존성 검사 → 근거 검토 → 보고서 생성</p>
+                <p>프로젝트 파악 → AI 도구 선택 → 검사·관찰·재판단 → 보고서 생성</p>
                 <small>실제 모델 호출과 스캐너 실행에 따라 시간이 걸릴 수 있습니다.</small>
               </div>
             ) : report ? (
@@ -282,7 +284,8 @@ export default function ProjectDetail({
                     </span>
                   </div>
                 )}
-                <ReportDetails key={scanId} report={report} scanId={scanId!} onError={setError} />
+                <ReportDetails key={scanId} report={report} />
+                 <button onClick={() => setTab('reports')}>프로젝트 보고서 보기 · 생성</button>
               </>
             ) : (
               <Empty
@@ -415,6 +418,8 @@ export default function ProjectDetail({
             )}
           </div>
         )}
+        {tab === 'reports' && <ReportDocuments key={project.id} project={project} scanId={scanId}
+          canGenerate={!!report && current?.status !== 'RUNNING'} />}
         {tab === 'settings' && (
           <div className="panel project-settings">
             <h2>프로젝트 정보</h2>

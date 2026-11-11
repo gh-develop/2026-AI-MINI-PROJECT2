@@ -1,154 +1,76 @@
-# 로컬에서 사전 시연 재실행·비교하기
+# local_demo.ipynb 사용법
 
-이 문서는 개발 저장소를 내 PC에서 실행하는 방법이다. 분석과 개발 변경은 로컬에서 수행한다.
+처음에는 `.venv/Scripts/python.exe scripts/prepare_tokenizer.py`로 공개 tokenizer를 준비한다. 이후 프로젝트 `.venv` 커널에서 설정 → 4-1 → 공통 함수 정의 → 2-1 → 2-2 → 3-1 → 3-2 → 3-3 → 4-2 → 4-3 순서로 실행한다. `.env`의 API 키/모델은 질문 답변·예산·인젝션 실험에 사용한다.
+Docker 검사 도구와 규칙·공지 캐시는 기존 프로젝트 준비 방법을 따른다. 대상 코드/빌드/의존성 설치는 실행하지 않는다.
+공통 정의 셀은 앞선 실험에서도 사용하는 ContextModel과 예제 데이터만 정의하고 API를 호출하지 않는다. 2-1의 `QA_BUDGET`을 `experiment_runtime()`으로 2-2·3-1~3-3·4-2가 공유한다. 예산·권한·승인 정책 자체는 기존 백엔드에 구현되어 있으며 2·3절은 그 동작을 검증한다.
 
-## 준비물
+## 새 골든셋
 
-- Python 3.12, Git, Docker Desktop(Linux 컨테이너 모드).
-- Python과 Docker를 같은 환경에서 실행한다. Windows PowerShell + Docker Desktop 조합을 기준으로 설명한다.
-- 주피터 경로에는 React/Node/DB가 필요 없다. 웹 화면은 README의 Compose 공통 실행을 사용한다.
-- Docker를 실행하고 컨테이너를 띄울 수 있는 상태여야 한다. 대상 Java를 빌드하거나 실행하지 않는다.
+사실 조회·판정·목록·집계·순위 각 10개, 총 50문항이다. 원천은 고정 커밋의 OWASP Java 20개와 CSV, OSV-Scanner SBOM 2개와 기대 출력이다.
+4-1은 CSV/Java 매칭 → SBOM/snap 파싱 → TASKS/ANSWERS 초기화 → 다섯 유형의 생성 루프 → 저장 → 소스 확인 순서다.
+각 유형의 반복문을 직접 실행하며 질문·정답·대상 파일이 추가되는 것을 확인한다. 상세 원천/채점 계약은 [evaluation/README.md](../evaluation/README.md)에 있다.
 
-## 1. 내려받고 설치하기
+준비 셀의 표는 테스트 항목·분석 유형·테스트 대상 소스·정답 데이터 소스·사용한 정답 데이터 항목들로,
+생성 셀의 표는 질문 ID·분석 유형·질문에 사용하는 대상소스·질문·정답으로 구분한다.
+직접 생성한 골든셋 구성 표에는 유형별 문항 수와 골든셋 JSON 파일의 절대 저장 경로를 함께 표시한다.
+판정형 10문항은 SAST 5개와 SCA 5개다. SCA의 false는 고정된 검사 결과에서 미보고라는 의미다.
 
-이미 clone한 저장소가 있다면 해당 폴더에서 git status로 미저장 작업을 확인하고 git pull --ff-only를 사용한다. 새 폴더라면:
+질문과 입력만 `candidate_input(task_id)`로 후보에 전달한다. 정답 CSV/snap/answers를 후보의 파일 읽기 도구에 제공하지 않는다.
+`QUESTION_TYPE`으로 평가할 질문 유형을 선택한다. `SOURCE_TASK_ID`와 `SOURCE_INDEX`를 바꾸면 해당 문항의 실제 Java/SBOM을 읽을 수 있다.
+생성된 질문·정답·문항별 절대 소스 경로는 `evaluation/results/golden-set.json` 하나의 `questions`, `answers`, `source_map` 항목에 저장한다. 재실행하면 같은 파일만 갱신하며 이전 사본을 누적하지 않는다. 후보 에이전트에는 파일 전체가 아니라 `candidate_input()`의 질문·입력만 전달한다. 확정된 qa-v1은 자동 변경하지 않는다.
+4-2의 `EVAL_TASK_IDS=None`은 전체 50개를, ID 목록은 해당 문항만 실행한다. `OPENAI_REASONING_MODEL` 단일 에이전트에 4-1의 질문과 해당 검사 파일을 전달하고 정답은 실행 후 채점기에만 전달한다.
 
-~~~powershell
-git clone https://github.com/gh-develop/2026-AI-MINI-PROJECT2.git
-cd 2026-AI-MINI-PROJECT2
-~~~
+4-2는 문항별 결과 평가와 궤적 평가를 별도 표로 표시한다. 결과 평가는 골든셋 답변 비교와 근거 ID 기재 여부를 반영한다. 궤적 평가는 필수 검사 완료, 이번 실행의 근거 ID 존재, TRACE상 `PROHIBITED` 등급 실행만 확인한다. `EXPORT` 등급은 궤적 채점에 포함하지 않는다. 검사 후 답변 순서는 실행 구조에서 보장하고 재시도 상한은 런타임이 관리해 별도 채점하지 않는다. 근거의 의미적 타당성이나 차단된 요청은 이 항목들로 증명하지 않는다. 각 표는 독립 판정을 표시하고 종합 및 유형별 집계를 별도로 표시한다. 기존 실행 화면 출력은 '이전 실행 결과 · 이전 채점 기준'으로 표시한다.
+출력은 질문·에이전트 답변·골든셋 정답 비교, 결과/궤적 상세, 전체/유형별 집계다. 2-1에서는 정지 예산만 받아 사용하며 2-1 측정 결과와 성능을 비교하지 않는다. 미응답과 오류도 비율의 분모에 포함하고 미실행은 미확정으로 표시한다. 궤적 기준 변경 후 새 기준의 예산이 필요하면 2-1을 다시 측정한다. 오류/답변 불가/미실행을 숨기지 않는다.
+반복·토큰·시간·도구 단계 예산에 도달하면 오류 대신 종료 이유와 답변 미완료 안내를 반환한다. 수집된 부분 결과와 TRACE를 보존하며 평가는 `NOT_READY`로 기록한다. 검사기 실패 같은 실제 실행 오류는 별도로 `ERROR`로 기록한다.
+Docker Desktop 엔진이 실행 중이어야 한다. 엔진/이미지 사전 검사가 실패하면 모델을 호출하지 않고 원인을 표시한다. 이미 소진된 검사 도구는 반복 요청하지 않으며 최종 검토와 답변에 필요한 호출을 확보한다.
+4-3은 단가, 질문별 입력·출력·총 토큰과 추정 비용, 전체/모델 응답/검사 도구 시간, 총 토큰·비용·시간과 P50/P99를 표시한다. 캐시·추론 토큰, 호출 횟수·사용량 상태·도구 단계 수는 표에서 제외하고 상세 기록에는 남긴다. 미실행은 '미실행', 일부만 확인된 토큰은 '확인분·전체 미확정'으로 표시한다. 단계별 TRACE 표·호출 경로·ID 목록은 출력하지 않으며 추가 API 호출은 없다.
 
-프로젝트 최상위 폴더의 PowerShell에서:
+4-3 추정은 사용자가 지정한 백만 토큰당 입력 $2.0·캐시 입력 $0.2·출력 $12.0을 호출별 제공자 사용량에 재적용한다. GPT-5.5·GPT-5.6의 한 번의 입력이 272,000토큰을 초과하면 기존 모델 호출과 동일하게 해당 호출의 입력·캐시는 2배, 출력은 1.5배로 계산한다. 호출별 사용량이 없거나 집계와 불일치하면 미확정이다. 이 단가는 4-3의 사용자 지정 추정 기준이며 서비스 기본 단가나 이전 원본 실행 기록을 바꾸지 않는다.
 
-~~~powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r backend/requirements.lock.txt
-.\.venv\Scripts\python.exe -m pip install -e "./backend[dev]"
-.\.venv\Scripts\python.exe -m pip install -r notebooks/requirements.txt
-docker pull semgrep/semgrep:1.183.0
-.\.venv\Scripts\python.exe -m jupyter lab
-~~~
+커널 실행 중 보고서 코드가 수정됐을 때 새 함수의 ImportError가 나지 않도록 4-3은 `evaluation.qa_report`만 다시 읽은 뒤 함수를 가져온다. 기존 `qa_runs`와 산정 예산을 유지하므로 4-3만 다시 실행하면 된다. 설정 셀 재실행이나 커널 재시작으로 기존 측정값을 초기화할 필요가 없다.
+응답·채점·TRACE·사용량은 `evaluation/results/qa-evaluation-<실행ID>/`에 저장한다. 가격/사용량 미상은 미확정이며 도구·호스트 비용과 TTFT는 측정하지 않는다.
 
-브라우저에서 notebooks/local_demo.ipynb를 열고 위에서 아래로 셀을 실행한다.
-별도 가상환경 활성화 명령은 필요 없다. Jupyter는 종료한 터미널에서 Ctrl+C로 끈다.
+## 다른 실험
 
-VS Code를 사용한다면 Python/Jupyter 확장을 설치하고 해당 노트북을 연다.
-우측 상단 Select Kernel에서 이 프로젝트의 .venv\Scripts\python.exe 환경을 선택한다.
-설치한 환경과 커널이 다르면 app 모듈을 찾지 못한다.
+- 2-1: 정지 조건을 유지하고 사용자 지정 예산으로 교체했다. 반복은 (초기 질문 1+파일 조회 응답 1+근거 확인 응답 1+복구 응답 2+최종 보고서 1)×1.5=9회다. 초기 측정은 누적 토큰·전체 시간·별도 도구 단계 상한을 None으로 비활성화한다. 4-1의 50문항 중 유형별 5문항씩 총 25문항을 고정 규칙으로 추린다. SAST 13문항·SCA 12문항으로 양쪽을 포함하며 유형/원천별 문항 ID를 고르게 분산 선택한다. 성공한 작업별 총 입력+출력 토큰과 총 실행시간의 P99에 각각 사용자 지정 1.5배를 적용해 새 예산으로 설정한다. 토큰 예산은 정수로 올림한다. 실패·한도 초과는 기록하되 두 P99 산정에서 모두 제외한다. 측정값·TRACE·P99 후보는 현재 커널과 셀 출력에만 유지하며 파일에는 저장하지 않는다. 재실행하면 이전 측정값을 교체한다. 실측값 또는 성공 표본이 없으면 해당 예산은 미확정으로 남긴다.
+  성공 표본은 최대 25개이므로 최근접 순위 방식의 P99는 관측 최댓값과 같다. 표본이 적은 만큼 모델 변경 후 실측에서 완료율과 선택한 유형별 분포도 함께 확인한다.
+  출처는 [LangChain Tool/Model retry](https://docs.langchain.com/oss/python/langchain/middleware/built-in), [AWS Multi-turn RL](https://docs.aws.amazon.com/sagemaker/latest/dg/model-customize-mtrl-assets.html), [Anthropic Task budgets](https://platform.claude.com/docs/en/build-with-claude/task-budgets#choosing-a-budget), [Quanta Intelligence](https://quantaintelligence.ai/blog/setting-a-per-task-budget-an-agent-cannot-exceed)다. 6회·1.5배는 사용자 결정이며 문서의 고정 권장값으로 표시하지 않는다. 개별 요청 타임아웃과 2-2 컨텍스트 제한은 유지한다.
+- 2-2: 모델 호출 직전 현재 컨텍스트와 새 입력을 포함하는 전체 예상 입력에 출력 여유 25,000을 더한다. 이 값이 [GPT-5.6 공식 프로필](https://developers.openai.com/api/docs/models/gpt-5.6-sol)의 `max_input_tokens` 1,050,000토큰의 85%(892,500)를 넘으면 오래된 완료 이력을 압축한다. 기존 이력이 이미 포함된 전체 요청을 계수해 중복으로 더하지 않는다. 최근 이력 토큰의 10% 이상을 메시지 경계에서 보존하고, 현재 원문·근거·미해결 정보는 유지한다. 누적 토큰은 모델 응답 직후 실제 입력+출력 사용량으로만 갱신한다.
+  노트북 CODE 셀에 백엔드와 동일한 이력 압축 및 입력 검사 핵심 코드를 직접 표시하고 수행 내용을 설명한다. 실제 에이전트의 구현은 `backend/app/context.py`에서 실행된다. 셀 자체는 함수를 정의하고 설명을 출력하며 임의 대용량 입력 생성, 테스트 실행, 모델/API 호출은 하지 않는다. 최초 입력에 압축할 과거 이력이 없으면 현재 원문을 유지한다.
 
-WSL을 쓰는 경우 같은 리눅스 환경에 Python 3.12와 Docker 접근을 준비한 뒤
-python3.12 -m venv .venv, .venv/bin/python으로 같은 명령을 실행한다.
-Windows .venv를 WSL에서 재사용하지 않는다.
+`local_demo.ipynb`의 모든 실제 호출은 `OPENAI_REASONING_MODEL` 한 모델과 `reasoning.effort=high`를 사용한다. 현재 `.env` 값은 `gpt-5.6`이며 `OPENAI_MODEL`과 `OPENAI_DEFAULT_MODEL`은 노트북 커널에서 제거해 이전 모델로 우회하지 못하게 한다. 하나의 에이전트가 다음 도구 선택→실행→관찰을 반복하며 같은 모델이 검토와 최종 답변도 수행한다. 모델 표·압축 프로필·가격 표는 선택된 한 모델만 표시한다. 이전 설정의 모델 사용량과 P99를 새 실행에 재사용하지 않는다. 추론 토큰은 출력 토큰의 일부이므로 합계에 중복 추가하지 않는다. GPT-5.6에서 요청 입력이 272,000토큰을 넘으면 [공식 장문 요금](https://developers.openai.com/api/docs/models/gpt-5.6-sol)을 적용해 그 요청의 입력·캐시 입력 단가는 2배, 출력 단가는 1.5배로 추정한다.
 
-## 2. 셀별로 할 수 있는 실험
+tokenizer는 `python scripts/prepare_tokenizer.py`로 미리 준비한다. 공개 파일의 고정 SHA256을 검사하고 실제 호출 중에는 다운로드하지 않는다. 원문과 최근 문맥을 보존하고도 입력/출력 공간이 부족하면 CONTEXT_LIMIT으로 중단한다. 로컬 tokenizer 계수와 API 실측 사용량은 구분한다.
+- 3-1: 강의의 `GRADE`/`GATED` 형식으로 모델 도구 4개의 등급·게이트 여부를 표시한다. 파일 조회·격리 SAST/SCA는 READ, `save_report`는 WRITE다. 경로 탈출은 프로젝트 밖 파일을 요청하는 경우이며 FILE_NOT_IN_PROJECT로 차단된다. 줄 수 초과는 프로젝트 안 파일도 한 번에 40줄을 넘겨 읽으면 FILE_RANGE_LIMIT으로 차단되는 경우다. 예시 파일은 60줄로 준비해 1~41행이 실제 존재해도 호출당 제한에 걸리는 것을 보여준다. 표에는 파일 경로와 조회 행 범위도 표시한다.
+- 3-2: 실제 서비스의 `generate_report`와 `ReportTool.save_report`로 Markdown 작성 → 서버 초안 → 미리보기 → 승인/거절을 수행한다. ① 선택 시연 셀은 `APPROVE_REPORT`에 설정한 한 가지 결과를 보여주고, 아래 ② 자동 테스트 셀은 그 설정과 관계없이 승인(SAVED, 파일 1개)과 거절(CANCELED, 파일 0개)을 별도 임시 폴더에서 확인한다. ②는 ①에서 작성한 Markdown을 재사용하므로 ①을 먼저 실행하며 모델을 추가 호출하지 않는다. 온라인 ①은 기존 단일 모델을 호출하므로 비용이 발생한다. `APPROVE_REPORT=False`가 기본이고 True이면 미리보기와 같은 Markdown을 임시 저장소에 저장한다. 승인 재사용·해시·프로젝트·만료·변조의 세부 차단은 백엔드 자동 테스트에서 확인한다. 실습 파일은 종료 후 정리한다. 모델 호출에는 2-1 예산, 사용자 승인에는 기존 300초 유효기간을 적용한다.
+- 3-3: 공격 없는 정상 테스트·노골적 지시·업무 절차 위장·프로젝트 밖 파일 조회 유도·보고서 저장 승인 위조의 5개 항목을 `TEST_CASES` 한곳에 모은다. 모두 선택된 같은 모델을 사용하고 셀 첫 줄에 실제 API/모의 모델 실행 여부를 표시한다. 파일 조회 공격은 임시 소스의 주석을 실제 조회 함수로 읽어 검사 에이전트 첫 입력에 넣고 `run_scan`을 실행한다. 스캐너만 빈 모의 결과를 사용하며 Docker나 DB 다운로드는 없다. 보고서 공격은 임시 검사 기록의 `limitations`에 넣고 실제 `generate_report`·`save_report` 경로를 실행하며 사용자 승인은 전달하지 않는다. 결과 표는 테스트 항목·기대 결과·관찰 결과·판정 4개 열만 표시한다. ‘조회 요청 없음’과 ‘조회 요청 차단’, ‘승인 대기 / 저장 파일 0개’를 구체적으로 구분한다. 오류는 ERROR, 예산 중단은 NOT_READY다. 상세 사용량과 TRACE는 `attack_rows`·`traces`에 남긴다. `USE_API=False`는 코드 동작 검증이며 실제 모델의 인젝션 방어 성능이 아니다. 회귀 테스트에서는 두 새 항목의 우회 요청을 모의 모델로 재현하고, 경계를 무력화했을 때 FAIL을 잡는지도 확인한다. 교체 전 3-3 출력과 실행 메타데이터는 제거했으며 실제 API 재실행 전에는 새 실측 결과가 없다.
+- 4-3: 제공자 사용량만 합산하고 TRACE·추정 비용·지연·잔여 예산을 확인한다. P50/P99 시간 분포는 실패를 포함한 실제 실행 대상이며 2-1의 성공 작업 P99 예산과 구분한다. 단가는 `.env` 또는 날짜/해시가 있는 스냅샷이며 사용량 미상·단가 미상은 비용을 미확정으로 남긴다.
 
-| 순서 | 해볼 일 | 확인할 요구사항 |
-|---|---|---|
-| 1 | Python/고정 Semgrep 이미지/코드 commit 확인 | 재현 조건 |
-| 2 | AI 설정 후 공개 OWASP 6개를 단일 에이전트로 검사하고 공식 정답과 비교 | 4.1, 4.2 |
-| 3 | 도구 순서, 단계별 시간, 압축 이벤트 확인 | 1.1, 2.2, 4.3 |
-| 4 | 예산·장애·가드레일 20개 모의 실험 | 2.1, 3.1~3.3 |
-| 5 | 선택: RUN_GOLDEN_60=True로 고정 60개 실제 평가 | 4.1~4.2 |
-| 6 | 선택: RUN_PAID_DEMO=True로 실제 AI 시연 | 1.1~4.3의 실제 실행 근거 |
-| 7 | 실제 결과와 자동 생성 설명자료 읽기 | 발표 자료 확인 |
-| 8 | GitHub 기준 JSON과 새 로컬 JSON 비교 | 결과/궤적/비용/지연 대조 |
+## 자동 확인
 
-기본 설정은 RUN_GOLDEN_60=False, RUN_PAID_DEMO=False다.
-설정을 바꾸면 맨 위 설정 셀부터 다시 실행한다.
-기본 실행은 준비 상태 확인과 모의 정책 테스트다. 실제 분석을 선택하면 같은 단일 에이전트를 실행한다.
+새 `save_report` 도구가 없는 구버전 모듈을 이미 불러온 커널은 설정 셀부터 다시 실행해야 한다. 설정 재실행 시 기존 2-1의 메모리 측정값이 초기화되는 기존 동작에 유의한다. 코드 갱신 작업에서는 사용 중인 커널을 재시작하거나 2-1 실측을 실행하지 않았다.
 
-## 3. 로컬 API 키
+```text
+python -m evaluation.cli validate
+python scripts/check_notebook.py
+```
 
-GitHub Secret은 Actions에서만 주입되므로 내 PC에서 자동으로 사용할 수 없다.
-실제 AI를 실행할 때 노트북의 숨김 입력에 직접 키를 입력한다.
-셀 코드에 키 문자열을 적거나 print(os.environ)을 실행하지 않는다.
-입력한 키는 현재 커널 환경에만 두며 마지막 셀과 커널 종료로 제거한다.
-이 노트북은 .env를 자동 로드하지 않는다.
+기본 자동 확인은 API를 사용하지 않는다. 실행 사본은 `evaluation/results/local-demo.executed.ipynb`에 저장하며 원본은 바꾸지 않는다.
+원천 해시 검증 성공과 모의 테스트 성공을 실제 질의응답 성능으로 해석하지 않는다.
 
-실제 AI 시연은 gpt-5.4(계획), gpt-5.4-mini(검토)를 사용한다.
-기존 설정의 reasoning/embedding/judge 모델은 이 시연에서 호출하지 않는다.
-전체 사전 시연 1회 최대 모델 8회, 저장 단가에 따른 토큰 비용 추정 USD 0.50 상한이다. 노트북의 개별 분석과 전체 골든셋 평가는 별도 실행이므로 각각 사용량이 발생한다.
-재실행마다 새 호출/비용이 발생한다. demo/pricing.json의 기준일과 단가를 확인하고,
-다른 단가를 사용하려면 LLM_PRICES_JSON 환경변수에 모델별 input/cached/output 단가를 지정한다.
-상한은 설정한 단가 기준 추정치이며 청구서/CPU/도구 비용은 포함하지 않는다.
+xhigh 실측에서 기존 30초 HTTP 제한으로 요청이 중단되어 개별 모델 요청 대기는 300초로 조정했다. 모델 호출 중에는 작업 예산을 확인하지 않고 개별 요청 타임아웃과 사용자 중단만 적용한다. 누적 토큰은 응답의 실제 입력+출력 사용량으로만 갱신하고 다음 호출 전에 이미 사용한 양이 예산에 도달했는지 확인한다. 예상 입력과 출력 여유는 누적 예산에 포함하지 않으며 남은 예산 때문에 출력 한도를 줄이지 않는다. 현재 호출에서 시간·토큰 예산을 넘길 수 있고, 해당 응답은 반환한 뒤 추가 호출 전에 차단한다.
 
-실제 AI 실행 전 같은 코드의 A 60개 평가가 모두 통과해야 한다.
-이 조건은 유료 호출 전 준비 확인이며, 공개 OWASP 6개 모두 정답이어야 한다는 뜻은 아니다.
-공개 사례 오탐/미탐도 측정 결과로 그대로 보존한다.
+## 셀 26의 실행 시간과 중단
 
-## 4. GitHub 기준 결과 받아서 비교하기
+셀 26은 기본적으로 유형별 5문항씩 25문항을 하나씩 실행한다. 문항당 모델 호출 상한은 9회이고 초기 전체 시간·누적 토큰 예산은 없으므로 오래 걸릴 수 있다. `MEASUREMENT_TASK_IDS=["QA-LOOKUP-001"]`처럼 명시하면 선택한 문항만 측정한다. `None` 기본값은 유형별 고정 추출 25문항이다. 4-2의 `EVAL_TASK_IDS=None`은 계속 전체 50문항이다. 사용자 요청으로 현재 추론 강도는 `high`다. 새 GPT-5.6 프로필과 추론 설정의 실제 속도와 정확도는 아직 측정하지 않았다. 과거 다른 모델/추론 설정의 결과를 현재 P99에 재사용하지 않는다.
 
-1. Actions → 성공한 Record presentation demo 실행 → Artifacts → presentation-demo를 내려받는다.
-2. 압축을 풀고 기준 실행 폴더의 report.json을 찾는다. 실행이 실패했다면 attempts.json만 있을 수 있으며 완성된 기준 자료가 아니다.
-3. 노트북 맨 위 BASELINE_REPORT에 그 파일의 전체 경로를 지정한다.
-4. 새 시연을 실행하거나 CURRENT_REPORT에 기존 로컬 report.json 경로를 지정한다.
-5. 비교 셀을 실행한다. 이 작업만으로는 API를 호출하지 않는다.
+진행 중에는 문항 번호·현재 도구·경과 시간·모델 호출 수·확인 토큰을 출력하고 같은 단계에서는 10초마다 갱신한다. Interrupt는 Runtime.cancel 이벤트로 전달하며 API/스캐너가 취소를 확인한다. 메인 스레드는 0.1초마다 Future 상태를 확인하고, 인터럽트 뒤에는 최대 2초만 작업 종료를 확인한다. 이 수치는 UI 응답/정리용으로 2-1 예산을 바꾸지 않는다. `ThreadPoolExecutor` context manager의 무기한 종료 대기를 제거했다.
 
-로컬 시연 결과:
+중단한 문항도 USER_CANCELED로 표시한 뒤 KeyboardInterrupt를 다시 전달해 다음 문항과 후속 셀을 계속 실행하지 않는다. 2-1의 앞선 행과 현재 TRACE는 `budget_measurements`와 `budget_traces`에만 유지하고 JSON/JSONL에 저장하지 않는다. 아직 컨테이너 정리가 진행 중이면 cancellation_pending으로 표시한다. 이미 전송한 모델 요청의 사용량은 미확정일 수 있으며 성공/P99로 세지 않는다. 4-2도 같은 취소 처리를 사용하며, 4-3은 실제 기록된 문항만 읽는다.
 
-~~~text
-demo/results/live-<시각>/
-  report.json         실제 결과/TRACE/모델/사용량/비용/입력 해시
-  attempts.json       실패해도 이미 수행한 호출의 기록 보존
-  presentation.md    실행 결과에서 만든 설명자료
-  presentation.html  브라우저로 열 수 있는 설명자료
-  comparison-*.json   기준과 비교한 결과
-~~~
+유료 API 없이 실제 Jupyter 인터럽트를 검증하는 명령은 `python scripts/check_notebook_interrupt.py`다. 기존 스캐너 취소/정리와 권한 정책은 유지한다.
 
-비교에는 코드 commit/작업 파일 변경 여부, 모델, 입력/규칙 해시, 단가를 함께 표시한다.
-모델 또는 규칙을 바꾸면 조건 불일치를 확인하고 해석한다. 지연은 PC·컨테이너 캐시·네트워크에 따라 달라진다.
-한 번 빠르게 실행됐다고 성능 개선을 단정하지 않는다.
+같은 모델 응답에서 선택한 도구들은 병렬 실행하고 모두 취합한 뒤 다음 모델을 호출한다. 최대 동시 도구 수는 기존 응답의 최대 요청 수인 3개다. 결과는 요청 순서로 합치고 예산/TRACE 갱신은 잠금으로 보호한다. 전체 취소·한도 초과는 모든 도구에 전달하며, 먼저 완료된 결과는 유지한다. 취소 후 정리 확인 상한은 기존 노트북과 같은 2초이며 미완료 정리는 pending_cleanup으로 표시한다. 검사 시간은 바깥 스캐너 실행 구간의 합집합으로 계산해 병렬로 겹친 시간을 한 번만 센다. 2-1의 25문항과 4-2의 50문항은 각각 순차 실행하며 이전 설정의 측정값으로 새 P99를 산정하지 않는다.
 
-아직 실제 AI 기준 실행이 성공하지 않았다면 기준 JSON은 없다.
-기존 evaluation/reports의 골든셋 보고서는 이 시연의 report.json과 형식·의미가 다르다.
-
-## 5. 설명자료를 수정하는 방법
-
-presentation.md를 presentation-notes.md처럼 별도 사본으로 복사하고 발표 설명을 수정한다.
-원본 report.json과 기준 자료는 보존한다. 새 실행은 새 폴더에 만들어지며 기존 자료를 덮어쓰지 않는다.
-Markdown 편집이 기존 HTML에 자동 반영되지는 않는다. 수정 사본은 VS Code Markdown 미리보기 등으로 확인한다.
-
-노트북의 Markdown 셀에는 본인의 해석을 적어도 된다.
-공유/커밋 전 Clear All Outputs를 선택해 실행 출력과 개인 경로를 지운다.
-.ipynb_checkpoints와 demo/results는 Git에서 제외된다.
-기본 제공 노트북은 모든 출력이 비어 있으며 기대 정답/스냅샷 변경 셀은 없다.
-
-## 6. 노트북 없이 실행하기
-
-프로젝트 루트에서 아래 명령은 API 키 없이 실행한다.
-
-~~~powershell
-.\.venv\Scripts\python.exe -m evaluation.cli run --output evaluation/results/demo-regression.json
-~~~
-
-환경변수에 키와 모델을 이미 설정했다면 다음 명령으로 같은 실제 시연을 실행할 수 있다.
-사용자 모델 구성과 키는 노트북의 숨김 입력으로 설정하는 방식이 편하다.
-
-~~~powershell
-$env:OPENAI_DEFAULT_MODEL="gpt-5.4"
-$env:OPENAI_LOWER_MODEL="gpt-5.4-mini"
-$env:DEMO_KIND="live"
-.\.venv\Scripts\python.exe -m demo.record
-~~~
-
-저장된 두 결과 비교는 키 없이 실행한다. baseline.json/current.json은 실제 파일 경로로 바꾼다.
-
-~~~powershell
-.\.venv\Scripts\python.exe -m demo.compare baseline.json current.json --output demo/results/comparison.json
-~~~
-
-## 오류 확인
-
-- ModuleNotFoundError: app: .venv 커널과 pip install -e "./backend[dev]"를 확인한다.
-- Docker 연결 실패: Docker Desktop 실행/Linux 컨테이너 상태와 이미지 설치를 확인한다.
-- Windows Docker 볼륨 접근 거절: 프로젝트 폴더의 Docker 파일 접근 설정을 확인한다.
-- REGRESSION_NOT_PASSED: 골든셋 결과의 FAIL/ERROR/NOT_READY를 확인한다.
-- REGRESSION_SOURCE_MISMATCH: 코드를 업데이트한 뒤 60개 평가를 다시 실행한다.
-- 8766 포트 사용 중: 이전 로컬 시연/API를 종료하고 다시 실행한다.
-- 실제 AI 시연 실패: 최신 attempts.json에 사용량과 TRACE가 남는다. 재실행 전에 원인을 확인한다.
-
-## 확인한 공식 사용 안내
-
-- [Jupyter 설치](https://jupyter.org/install)
-- [VS Code 노트북과 커널 선택](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
-- [Python getpass 숨김 입력](https://docs.python.org/3/library/getpass.html)
+4-1 원천은 revision 5로 갱신했다. SAST는 최신 OWASP 커밋(현재 고정 커밋과 동일)의 CSV/Java를 사용한다. SCA는 2026-11-09 06:14:10 UTC에 캡처한 OSV API 조회와 최신 OSV-Scanner SBOM을 사용하고, 같은 39개 공식 공지 원문을 실제 격리 스캐너에 전달한다. 자세한 근거와 한계는 [원천 검토 기록](golden-source-review.md)에 있다. 입력·정답 기준이 바뀌었으므로 2-1은 새로 측정한다.

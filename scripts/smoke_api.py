@@ -61,10 +61,11 @@ try:
         time.sleep(0.3)
     assert value["status"] == "COMPLETED", value
     assert len(value["report"]["findings"]) == 1
+    assert value["report"]["coverage"]["run_osv_scanner"] == "NOT_APPLICABLE"
     assert value["report"]["source_modified"] is False
     assert value["report"]["pipeline"] == "agent" and "mode" not in value["report"]
     tools = [e["tool"] for e in value["report"]["trace"] if e["kind"] == "tool"]
-    assert tools.index("llm.plan") < tools.index("semgrep.scan") < tools.index("llm.review")
+    assert tools.index("llm.plan") < tools.index("run_semgrep") < tools.index("llm.review")
     for source, count in (({"sample": "jdbc-safe"}, 0),):
         _, extra = request("/scans", source)
         for _ in range(240):
@@ -73,9 +74,11 @@ try:
                 break
             time.sleep(0.5)
         assert extra["status"] == "COMPLETED" and len(extra["report"]["findings"]) == count
+    # BytesIO의 BinaryIO 스텁 상속에 대한 IDE 오탐만 이 생성문에서 제외한다.
+    # noinspection PyAbstractClass
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        for path in Path("evaluation/fixtures/sast/jdbc_sqli_vulnerable").rglob("*.java"):
+        for path in Path("demo/inputs/jdbc").rglob("*.java"):
             archive.writestr("nested project/" + path.name, path.read_bytes())
     _, extra = request("/scans", {"zip_base64": base64.b64encode(buffer.getvalue()).decode(),
                                 "external_llm_consent": True})
@@ -85,15 +88,8 @@ try:
             break
         time.sleep(0.5)
     assert extra["status"] == "COMPLETED" and len(extra["report"]["findings"]) == 1
-    status, pending = request("/scans/" + scan_id + "/export-request", {})
-    assert status == 200 and pending["preview"]["findings"]
-    body = {"ticket": pending["ticket"], "sha256": pending["sha256"], "approved": False}
-    assert request("/scans/" + scan_id + "/export", body)[0] == 204
-    assert request("/scans/" + scan_id + "/export", {**body, "approved": True})[0] == 403
-    _, pending = request("/scans/" + scan_id + "/export-request", {})
-    status, exported = request("/scans/" + scan_id + "/export",
-                               {"ticket": pending["ticket"], "sha256": pending["sha256"], "approved": True})
-    assert status == 200 and exported["findings"]
+    assert request("/scans/" + scan_id + "/export-request", {})[0] == 404
+    assert request("/scans/" + scan_id + "/export", {})[0] == 404
     status, pending_scan = request("/scans", {"sample": "jdbc"})
     assert status == 202
     canceled_id = pending_scan["scan_id"]
@@ -118,7 +114,7 @@ try:
     remaining = subprocess.run(["docker", "ps", "-aq", "--filter", "ancestor=semgrep/semgrep:1.183.0"],
                                capture_output=True, text=True, check=True)
     assert remaining.stdout.strip() == "", "SCANNER_CONTAINER_LEAK"
-    print("SMOKE: 단일 에이전트 계획/검사/검토, 실제 API/격리 스캐너, 안전·ZIP 입력/승인/취소 통과 (모델은 테스트 대역)")
+    print("SMOKE: 단일 에이전트 도구 선택·검사·검토, 실제 API/격리 스캐너, 의존성 대상 없음·안전/ZIP 입력·JSON 내보내기 제거·취소 통과 (모델은 테스트 대역)")
 finally:
     process.terminate()
     process.wait(timeout=10)

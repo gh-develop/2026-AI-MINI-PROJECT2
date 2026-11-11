@@ -15,7 +15,12 @@ SCAN_ROOT = Path("/scan-input")
 
 
 @contextmanager
-def scanner_input(root: Path, rules: Path) -> Iterator[tuple[list[str], str, str]]:
+def scanner_input(
+    root: Path, rules: Path, *, config_name: str = "rules.json",
+    extra_files: dict[str, Path] | None = None,
+    empty_directories: tuple[str, ...] = (),
+    neutralize_semgrep_ignore: bool = False,
+) -> Iterator[tuple[list[str], str, str]]:
     root = root.resolve()
     files = checked_tree(root)
     volume = os.environ.get("PATCHLENS_SCAN_VOLUME") or os.environ.get("VULNGUARD_SCAN_VOLUME")
@@ -38,12 +43,35 @@ def scanner_input(root: Path, rules: Path) -> Iterator[tuple[list[str], str, str
         for directory in source.rglob("*"):
             if directory.is_dir():
                 directory.chmod(0o755)
-        shutil.copyfile(rules, staging / "rules.json")
-        (staging / "rules.json").chmod(0o644)
+        if neutralize_semgrep_ignore:
+            (source / ".semgrepignore").write_text("# PatchLens scan scope\n", encoding="utf-8")
+            (source / ".semgrepignore").chmod(0o644)
+        extras = {config_name: rules}
+        if extra_files is not None:
+            extras.update(extra_files)
+        for relative, file in extras.items():
+            target = staging / relative
+            if (Path(relative).is_absolute() or ".." in Path(relative).parts
+                    or not target.resolve().is_relative_to(staging) or relative.startswith("source/")):
+                raise ValueError("INVALID_SCANNER_ASSET_PATH")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file, target)
+            target.chmod(0o644)
+        for relative in empty_directories:
+            target = staging / relative
+            if not target.resolve().is_relative_to(staging):
+                raise ValueError("INVALID_SCANNER_ASSET_PATH")
+            target.mkdir(parents=True, exist_ok=True)
+        for directory in staging.rglob("*"):
+            if directory.is_dir():
+                directory.chmod(0o755)
         if volume:
             yield (["--mount", f"type=volume,source={volume},target=/input,"
                     f"volume-subpath={staging.name},readonly"],
-                   "/input/rules.json", "/input/source")
+                   f"/input/{config_name}", "/input/source")
         else:
-            yield (["-v", f"{source}:/src:ro", "-v", f"{staging / 'rules.json'}:/rules.json:ro"],
-                   "/rules.json", "/src")
+            if extra_files or empty_directories or config_name != "rules.json":
+                yield ["-v", f"{staging}:/input:ro"], f"/input/{config_name}", "/input/source"
+            else:
+                yield (["-v", f"{source}:/src:ro", "-v", f"{staging / 'rules.json'}:/rules.json:ro"],
+                       "/rules.json", "/src")

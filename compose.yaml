@@ -13,22 +13,22 @@ services:
   app:
     build: .
     depends_on:
-      scanner-image:
+      scanner-assets:
         condition: service_completed_successfully
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     environment:
       PATCHLENS_SCAN_VOLUME: ${PATCHLENS_SCAN_VOLUME:-${VULNGUARD_SCAN_VOLUME:-patchlens-scan-input}}
       PATCHLENS_DATA_DIR: /data
+      PATCHLENS_SCANNER_ASSETS_DIR: /scanner-assets
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_DEFAULT_MODEL: ${OPENAI_DEFAULT_MODEL:-gpt-5.4}
-      OPENAI_LOWER_MODEL: ${OPENAI_LOWER_MODEL:-gpt-5.4-mini}
-      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_REASONING_MODEL: ${OPENAI_REASONING_MODEL:-${OPENAI_MODEL:-gpt-5.6}}
       LLM_PRICES_JSON: ${LLM_PRICES_JSON:-}
     volumes:
       - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
       - scan-input:/scan-input
       - project-data:/data
+      - scanner-assets:/scanner-assets
     read_only: true
     tmpfs:
       - /tmp:rw,nosuid,noexec,size=256m,mode=1777
@@ -44,8 +44,43 @@ services:
       timeout: 8s
       retries: 6
       start_period: 10s
+  osv-image:
+    image: docker:28-cli
+    network_mode: none
+    entrypoint: ["docker"]
+    command: ["pull", "--platform=linux/amd64", "ghcr.io/google/osv-scanner:v2.7.1"]
+    volumes:
+      - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  scanner-assets:
+    build: .
+    command: ["python", "-m", "app.scanner_assets"]
+    depends_on:
+      scanner-image:
+        condition: service_completed_successfully
+      osv-image:
+        condition: service_completed_successfully
+    environment:
+      PATCHLENS_SCANNER_ASSETS_DIR: /scanner-assets
+      PATCHLENS_SCAN_VOLUME: ${PATCHLENS_SCAN_VOLUME:-${VULNGUARD_SCAN_VOLUME:-patchlens-scan-input}}
+    volumes:
+      - ${DOCKER_SOCKET_PATH:-/var/run/docker.sock}:/var/run/docker.sock
+      - scan-input:/scan-input
+      - scanner-assets:/scanner-assets
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=256m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 128
+    init: true
 volumes:
   project-data:
     name: ${PATCHLENS_PROJECT_VOLUME:-patchlens-project-data}
   scan-input:
     name: ${PATCHLENS_SCAN_VOLUME:-${VULNGUARD_SCAN_VOLUME:-patchlens-scan-input}}
+  scanner-assets:
+    name: ${PATCHLENS_ASSETS_VOLUME:-patchlens-scanner-assets}

@@ -3,11 +3,6 @@ on:
   push:
   pull_request:
   workflow_dispatch:
-    inputs:
-      run_llm:
-        description: '유료 에이전트 평가 실행 (최대 120회 모델 호출, 저장소 Secrets/Variables 설정 필요)'
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
@@ -23,35 +18,27 @@ jobs:
         run: |
           python -m pip install -r backend/requirements.lock.txt
           python -m pip install -e './backend[dev]'
-      - name: Tests, lint and types
-        run: python scripts/check_project.py
+          python scripts/prepare_tokenizer.py
       - name: Install notebook dependencies
         run: python -m pip install -r notebooks/requirements.txt
       - name: Prepare isolated scanner
-        run: docker pull semgrep/semgrep:1.183.0
+        run: |
+          docker pull semgrep/semgrep:1.183.0
+          docker pull ghcr.io/google/osv-scanner:v2.7.1
+          python -m app.scanner_assets
+      - name: Tests, lint and types
+        run: python scripts/check_project.py
       - name: API and approval smoke
         run: python scripts/smoke_api.py
       - name: Execute local notebook without paid API
         run: python scripts/check_notebook.py
-      - name: Evaluate fixed golden tasks
-        env:
-          OPENAI_API_KEY: ${{ github.event_name == 'workflow_dispatch' && inputs.run_llm && secrets.OPENAI_API_KEY || '' }}
-          OPENAI_DEFAULT_MODEL: ${{ vars.OPENAI_DEFAULT_MODEL || vars.OPENAI_MODEL || 'gpt-5.4' }}
-          OPENAI_LOWER_MODEL: ${{ vars.OPENAI_LOWER_MODEL || vars.OPENAI_MODEL || 'gpt-5.4-mini' }}
-          OPENAI_REASONING_MODEL: ${{ vars.OPENAI_REASONING_MODEL || 'gpt-5.5' }}
-          OPENAI_EMBEDDING_MODEL: ${{ vars.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small' }}
-          OPENAI_JUDGE_MODEL: ${{ vars.OPENAI_JUDGE_MODEL || 'gpt-5.5' }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          LLM_PRICES_JSON: ${{ vars.LLM_PRICES_JSON }}
-          LLM_INPUT_USD_PER_M: ${{ vars.LLM_INPUT_USD_PER_M }}
-          LLM_CACHED_USD_PER_M: ${{ vars.LLM_CACHED_USD_PER_M }}
-          LLM_OUTPUT_USD_PER_M: ${{ vars.LLM_OUTPUT_USD_PER_M }}
-        run: python -m scripts.run_evaluation
+      - name: Validate question dataset without model API
+        run: python -m evaluation.cli validate
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: evaluation-report
-          path: evaluation/results/
+          path: evaluation/datasets/qa-v1/summary.json
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10

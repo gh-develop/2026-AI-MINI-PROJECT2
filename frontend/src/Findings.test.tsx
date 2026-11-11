@@ -98,37 +98,20 @@ test('체크섬·일반 난수 사용을 무조건 비밀번호·인증 취약�
   expect(findingHelp({ rule: 'unknown' }).impact).toContain('확정할 수 없습니다')
 })
 
-test('만료된 내보내기 승인은 닫고 다시 요청할 수 있도록 오류를 전달한다', async () => {
+test('실행 정보는 JSON 내보내기 없이 표시하고 의존성 대상 없음을 구분한다', () => {
   const report = {
     status: 'COMPLETED',
     stop_reason: 'COMPLETED',
     pipeline: 'agent',
+    coverage: { run_semgrep: 'COMPLETED', run_osv_scanner: 'NOT_APPLICABLE' },
     findings: [],
     limitations: [],
     trace: [],
     usage: { latency_ms: 0, model_calls: 0, input_tokens: 0, output_tokens: 0, cost_usd: null },
   }
-  const onError = vi.fn()
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockImplementation(async (url: string) =>
-        url.endsWith('/export-request')
-          ? {
-              ok: true,
-              status: 200,
-              json: async () => ({ ticket: 'expired', sha256: 'hash', preview: report }),
-            }
-          : { ok: false, status: 403 },
-      ),
-  )
-  render(<ReportDetails report={report} scanId="saved" onError={onError} />)
-  fireEvent.click(screen.getByRole('button', { name: '보고서 내보내기' }))
-  fireEvent.click(await screen.findByRole('button', { name: '승인하고 다운로드' }))
-  await vi.waitFor(() =>
-    expect(onError).toHaveBeenCalledWith('내보내기 승인이 만료되었습니다. 다시 요청해 주세요.'),
-  )
+  render(<ReportDetails report={report} />)
+  expect(screen.getByRole('heading', { name: '검사 실행 정보' })).toBeInTheDocument()
+  expect(screen.getByText('적용 대상 없음')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '보고서 내보내기' })).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: '보고서 내보내기' })).toBeEnabled()
 })

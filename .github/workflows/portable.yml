@@ -20,6 +20,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r backend/requirements.lock.txt
       - run: python -m pip install -e "./backend[dev]"
+      - run: python scripts/prepare_tokenizer.py
       - run: python -m pytest
   compose:
     strategy:
@@ -40,7 +41,7 @@ jobs:
       - name: Validate configuration
         run: docker compose config --quiet
       - name: Build and start the local app
-        run: docker compose up --build --wait --wait-timeout 180
+        run: docker compose up --build --wait --wait-timeout 600
       - name: Test actual UI, API and sandboxed scanner
         run: python scripts/smoke_compose.py
       - name: Logs on failure

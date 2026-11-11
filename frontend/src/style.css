@@ -1744,6 +1744,21 @@ pre.code-excerpt {
   color: #ac7d3e;
   font-weight: bold;
 }
+.markdown-report {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.markdown-report h1 { font-size: 1.6rem; }
+.markdown-report h2 { margin-top: 1.6em; font-size: 1.25rem; }
+.markdown-report h3 { margin-top: 1.3em; }
+.markdown-report p, .markdown-report ul, .markdown-report ol { margin: .8em 0; }
+.markdown-report ul, .markdown-report ol { padding-left: 1.5em; }
+.markdown-report pre { overflow-x: auto; padding: 14px; background: #f4f6f8; border-radius: 6px; white-space: pre; }
+.markdown-report table { display: block; overflow-x: auto; margin: 1em 0; }
+.markdown-report th, .markdown-report td { white-space: normal; }
+.markdown-report blockquote { border-left: 3px solid #a6b7c9; padding-left: 14px; color: #596b7c; }
+.modal:has(.markdown-report) { width: min(960px, 94vw); }
+.modal:has(.markdown-report) .modal-body { max-height: 70vh; overflow-y: auto; }
 .highlighted-line {
   background: #fff1c7;
   box-shadow: inset 3px 0 #d9aa4d;

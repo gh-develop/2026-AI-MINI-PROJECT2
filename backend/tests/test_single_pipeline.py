@@ -6,7 +6,13 @@ from app.agent import PLAN, run_scan
 from app.main import app
 from app.model import FakeModel
 from app.runtime import Runtime
-from evaluation.candidate import mock_finding
+
+
+def mock_finding():
+    return {"id": "mock-one", "kind": "SAST", "file": "Example.java", "start_line": 1,
+            "end_line": 1, "rule": "mock", "cwe": "CWE-89", "evidence_refs": ["test-tool:1"],
+            "review_status": "CANDIDATE"}
+
 
 
 def test_unconfigured_agent_does_not_start_a_scanner(tmp_path, monkeypatch) -> None:
@@ -28,6 +34,8 @@ def test_invalid_plan_cannot_fall_back_to_a_scanner(tmp_path: Path) -> None:
 
 
 def test_every_scan_uses_plan_scan_review_report_in_order(tmp_path: Path) -> None:
+    (tmp_path / "Example.java").write_text("class Example {}")
+    (tmp_path / "pom.xml").write_text("<project />")
     runtime = Runtime()
     result = run_scan(tmp_path, runtime, model=FakeModel(),
                       scanner=lambda *args: [mock_finding()], sca_function=lambda *args: [])
@@ -35,7 +43,8 @@ def test_every_scan_uses_plan_scan_review_report_in_order(tmp_path: Path) -> Non
     assert result["pipeline"] == "agent" and "mode" not in result
     assert result["completed_stages"] == [stage["id"] for stage in PLAN]
     tools = [e["tool"] for e in runtime.trace if e["kind"] == "tool"]
-    assert tools.index("llm.plan") < tools.index("semgrep.scan") < tools.index("llm.review")
+    assert tools.index("llm.plan") < tools.index("run_semgrep") < tools.index("llm.review")
+    assert tools.count("llm.plan") == 2
     assert tools.index("llm.review") < tools.index("report.build")
     assert result["reviews"][0]["finding_id"] == "mock-one"
 
@@ -55,14 +64,3 @@ def test_api_rejects_removed_modes_and_requires_zip_consent(monkeypatch) -> None
     for mode in ("A", "B", "C"):
         assert client.post("/api/v1/scans", json={"sample": "jdbc", "mode": mode}).status_code == 422
     assert client.post("/api/v1/scans", json={"zip_base64": "eA=="}).status_code == 403
-
-
-def test_old_scanner_report_is_not_presented_as_current_agent_evaluation(tmp_path, monkeypatch) -> None:
-    import json
-
-    folder = tmp_path / "evaluation/reports"
-    folder.mkdir(parents=True)
-    (folder / "latest.json").write_text(json.dumps({"mode": "A", "counts": {"PASS": 60}}))
-    monkeypatch.setattr("app.main.ROOT", tmp_path)
-    response = TestClient(app).get("/api/v1/evaluation")
-    assert response.json()["status"] == "NOT_READY"

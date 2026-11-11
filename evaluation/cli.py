@@ -1,86 +1,68 @@
-"""고정 정답/스냅샷 기반 실제 평가 CLI. 미실행 결과는 NOT_READY."""
+"""질문형 골든셋의 오프라인 생성·검증·조회·구조화 답변 비교."""
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
-from evaluation.runner import run_suite
-from evaluation.schema import TASK_ADAPTER
-from evaluation.validation import validate_manifest
-
-
-def exit_code(report: dict[str, Any]) -> int:
-    if report["structural_errors"] or report["counts"]["ERROR"]:
-        return 1
-    return 0 if report["ready_for_evaluation"] else 2
-
-
-def markdown(report: dict[str, Any]) -> str:
-    lines = [
-        "# PatchLens 평가 준비 상태", "",
-        "고정 fixture/정답과 실제 실행 결과를 비교합니다.",
-        "모의 LLM 검증과 실제 유료 모델 성능은 구분합니다. NOT_READY는 통과가 아닙니다.", "",
-    ]
-    for run in report.get("runs", [report]):
-        lines += [
-            "## 단일 에이전트 평가", "",
-            f"계획 {run['planned_task_count']}개 / 실제 실행 {run['executed_task_count']}개",
-            (f"PASS {run['counts']['PASS']} / FAIL {run['counts']['FAIL']} / "
-            f"NOT_READY {run['counts']['NOT_READY']} / ERROR {run['counts']['ERROR']}"), "",
-            "| TASK | 상태 | 결과 | 궤적 | 지연 ms | LLM USD | 사유 |", "|---|---|---|---|---|---|---|",
-        ]
-        lines += [f"| {t['task_id']} | {t['status']} | {t.get('result_pass')} | {t.get('trajectory_pass')} | {t.get('latency_ms')} | {t.get('cost_usd')} | {', '.join(t['reason_codes'])} |"
-                  for t in run["tasks"]]
-        lines.append("")
-    return "\n".join(lines)
+from evaluation.dataset import (
+    DATASET,
+    build,
+    candidate_input,
+    grade_answer,
+    jsonl,
+    validate_dataset,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="단일 에이전트의 고정 골든셋 평가")
-    parser.add_argument("command", choices=["golden-validate", "golden-list", "schema", "run", "report"])
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("build", "validate", "list", "show", "grade"))
     parser.add_argument("--task")
-    parser.add_argument("--suite")
+    parser.add_argument("--type", dest="task_type")
+    parser.add_argument("--with-answer", action="store_true", help="채점기 측 수동 검수 전용")
+    parser.add_argument("--responses", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
-    if args.command == "schema":
-        print(json.dumps(TASK_ADAPTER.json_schema(), ensure_ascii=False, indent=2))
-        return 0
-    tasks, readiness = validate_manifest(args.root)
-    if args.command == "golden-list":
-        print(json.dumps([{"task_id": t.task_id, "domain": t.domain, "suite": t.suite,
-                           "review_status": t.oracle.review_status} for t in tasks], ensure_ascii=False, indent=2))
-        return 1 if readiness["structural_errors"] else 0
-    if args.command == "golden-validate":
-        print(json.dumps(readiness, ensure_ascii=False, indent=2))
-        return exit_code(readiness)
-    if args.task or args.suite:
-        readiness = dict(readiness)
-        readiness["tasks"] = [t for t in readiness["tasks"]
-                              if (not args.task or t["task_id"] == args.task)
-                              and (not args.suite or t["suite"] == args.suite)]
-        if not readiness["tasks"]:
-            readiness["structural_errors"] = [*readiness["structural_errors"], "EMPTY_SELECTION"]
-    tasks = [t for t in tasks if (not args.task or t.task_id == args.task)
-             and (not args.suite or t.suite == args.suite)]
-    if readiness["structural_errors"]:
-        print(json.dumps(readiness, ensure_ascii=False, indent=2))
-        return 1
-    manifest = args.root / "evaluation/golden/manifest.v1.jsonl"
-    digest = hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else None
-    report = {**run_suite(args.root, tasks, readiness), "manifest_sha256": digest}
+    result: Any
+    if args.command == "build":
+        result = build()
+    elif args.command == "validate":
+        result = validate_dataset()
+    elif args.command == "show":
+        if not args.task:
+            parser.error("show에는 --task가 필요합니다")
+        result = {"input": candidate_input(args.task)}
+        if args.with_answer:
+            result["grading_only"] = next(a for a in jsonl(DATASET / "private/answers.jsonl") if a["task_id"] == args.task)
+    elif args.command == "list":
+        result = [q for q in jsonl(DATASET / "public/questions.jsonl") if not args.task_type or q["task_type"] == args.task_type]
+    else:
+        if not args.responses:
+            parser.error("grade에는 --responses JSONL이 필요합니다. 실제 응답은 local_demo의 4-2에서 생성하세요.")
+        questions = jsonl(DATASET / "public/questions.jsonl")
+        answers = {a["task_id"]: a for a in jsonl(DATASET / "private/answers.jsonl")}
+        responses = jsonl(args.responses)
+        indexed = {r["task_id"]: r for r in responses}
+        if len(indexed) != len(responses) or not set(indexed).issubset(answers):
+            raise ValueError("DUPLICATE_OR_UNKNOWN_RESPONSE_TASK")
+        rows = [{"task_id": q["task_id"], **grade_answer(q, answers[q["task_id"]], indexed.get(q["task_id"], {}))}
+                for q in questions]
+        result = {"tasks": rows, "counts": {s: sum(r["status"] == s for r in rows) for s in ("PASS", "FAIL", "NOT_READY", "ERROR")},
+                  "scope": "STRUCTURED_VALUE_AND_EVIDENCE_PRESENCE_ONLY", "trajectory": "NOT_EVALUATED"}
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    print(text)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        args.output.with_suffix(".md").write_text(markdown(report), encoding="utf-8")
-    print(markdown(report) if args.command == "report"
-          else json.dumps(report, ensure_ascii=False, indent=2))
-    if report["counts"]["FAIL"] or report["counts"]["ERROR"]:
-        return 1
-    return 2 if report["counts"]["NOT_READY"] else 0
+        args.output.write_text(text + "\n", encoding="utf-8")
+    if isinstance(result, dict):
+        counts = result.get("counts", {})
+        if result.get("status") == "FAIL" or counts.get("FAIL") or counts.get("ERROR"):
+            return 1
+        if counts.get("NOT_READY"):
+            return 2
+    return 0
 
 
 if __name__ == "__main__":

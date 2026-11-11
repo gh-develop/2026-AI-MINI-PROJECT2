@@ -20,3 +20,4 @@ evaluation/results/*
 demo/results/
 
 .ipynb_checkpoints/
+.scanner-assets/

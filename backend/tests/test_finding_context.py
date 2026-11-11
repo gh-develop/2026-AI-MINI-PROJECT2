@@ -78,7 +78,7 @@ def test_source_excerpt_is_excluded_from_ai_payload(tmp_path):
 def test_context_api_distinguishes_scan_snapshot_from_legacy_current_source(tmp_path, monkeypatch):
     store = ProjectStore(tmp_path / "data")
     monkeypatch.setattr(main, "project_store", lambda: store)
-    source = tmp_path / "evaluation/fixtures/sast/jdbc_sqli_vulnerable"
+    source = tmp_path / "demo/inputs/jdbc"
     source.mkdir(parents=True)
     file = source / "Example.java"
     file.write_text("original();")

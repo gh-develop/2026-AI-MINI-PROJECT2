@@ -3,14 +3,12 @@ import { api, date, type Project, type Row, type Scan } from './api'
 import { Findings } from './Findings'
 import { NewProject } from './Forms'
 import ProjectDetail from './ProjectDetail'
-import Reports from './Reports'
 import { Empty, Icon, RouteLink, Status } from './ui'
 
 const navigation = [
   { id: 'overview', name: '개요', icon: 'grid' },
   { id: 'projects', name: '프로젝트', icon: 'folder' },
   { id: 'issues', name: '이슈', icon: 'issue' },
-  { id: 'reports', name: '평가 · 시연', icon: 'chart' },
 ]
 type Health = { scanner_ready: boolean; llm_ready: boolean }
 export default function App() {
@@ -255,8 +253,6 @@ export default function App() {
                 </Empty>
               )
             )
-          ) : page === 'reports' ? (
-            <Reports />
           ) : page === 'issues' ? (
             <>
               <div className="page-heading">

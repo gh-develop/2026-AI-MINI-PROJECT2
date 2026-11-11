@@ -2,85 +2,29 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import re
-import subprocess
-import tempfile
-import time
-import uuid
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from app.runtime import Runtime, ToolFailure
+from app.isolated_process import SEMGREP_IMAGE
+from app.isolated_process import image_available as has_image
+from app.runtime import PartialResults, Runtime, Stop, ToolFailure
 from app.safety import checked_tree
-from app.scanner_input import scanner_input
+from app.tool_scanners import SemgrepSession
 
-IMAGE = "semgrep/semgrep:1.183.0"
+IMAGE = SEMGREP_IMAGE
 RULES = Path(__file__).resolve().parents[2] / "scanner" / "rules.json"
 
 
 def semgrep(root: Path, runtime: Runtime) -> list[dict[str, Any]]:
-    runtime.check()
-    with scanner_input(root, RULES) as (mounts, config, scan_path):
-        runtime.check()
-        return _semgrep(runtime, mounts, config, scan_path)
-
-
-def _semgrep(
-    runtime: Runtime, mounts: list[str], config: str, scan_path: str,
-) -> list[dict[str, Any]]:
-    name = "patchlens-" + uuid.uuid4().hex
-    # 고정 argv만 사용하며 분석 대상의 빌드나 테스트를 실행하지 않는다.
-    args = ["docker", "run", "--rm", "--pull=never", "--platform=linux/amd64", "--name", name,
-            "--network=none", "--read-only", "--user=1000:1000", "--cap-drop=ALL",
-            "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=768m", "--cpus=1",
-            "--tmpfs=/tmp:rw,nosuid,noexec,size=128m,uid=1000,gid=1000,mode=1777",
-            "-e", "HOME=/tmp", "-e", "SEMGREP_SEND_METRICS=off",
-            *mounts,
-            "--workdir=/tmp", "--entrypoint=semgrep", IMAGE, "scan", "--oss-only",
-            f"--config={config}", "--json", "--metrics=off", "--disable-version-check",
-            "--no-git-ignore", "--jobs=1", "--timeout=5", "--max-memory=256", scan_path]
-    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-        process = subprocess.Popen(args, stdout=stdout, stderr=stderr)
-        try:
-            while process.poll() is None:
-                runtime.check()
-                if stdout.tell() > 16 * 1024 * 1024 or stderr.tell() > 1024 * 1024:
-                    raise ToolFailure("SCANNER_OUTPUT_LIMIT")
-                time.sleep(0.05)
-            if process.returncode != 0:
-                raise ToolFailure("SCANNER_FAILED")
-            stdout.seek(0)
-            raw = json.load(stdout)
-            if raw.get("errors"):
-                raise ToolFailure("SCANNER_INCOMPLETE")
-        finally:
-            if process.poll() is None:
-                # CLI를 먼저 정지시켜 추가 생성/시작을 막고 컨테이너도 제거한다.
-                process.kill()
-                process.wait(timeout=5)
-                cleanup = subprocess.run(["docker", "rm", "-f", name], capture_output=True,
-                                         timeout=10, check=False)
-                runtime.emit("scanner_cleanup", removed=cleanup.returncode == 0)
-            process.wait(timeout=10)
-    findings = []
-    for match in raw.get("results", []):
-        path = str(match["path"]).removeprefix(scan_path + "/")
-        if path.startswith("/") or ".." in Path(path).parts:
-            raise ToolFailure("SCANNER_PATH")
-        metadata = match["extra"].get("metadata", {})
-        rule = match["check_id"].split(".")[-1]
-        start, end = match["start"]["line"], match["end"]["line"]
-        identity = hashlib.sha256(f"{path}:{start}:{end}:{rule}".encode()).hexdigest()[:20]
-        findings.append({"id": identity, "kind": "SAST", "file": path,
-                         "start_line": start, "end_line": end, "rule": rule,
-                         "cwe": metadata.get("cwe", ""), "review_status": "CANDIDATE",
-                         "evidence_refs": [f"semgrep:{path}:{start}:{rule}"]})
-    return findings
+    result = SemgrepSession().scan(root, runtime)
+    if result.limitations:
+        raise PartialResults(result.limitations[0], result.findings)
+    return result.findings
 
 
 def maven(root: Path) -> list[dict[str, Any]]:
@@ -176,7 +120,7 @@ def osv_query(dependency: dict[str, Any], timeout: float) -> dict[str, Any]:
         raise ValueError("SYNTHETIC_EXTERNAL_QUERY_FORBIDDEN")
     with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
         response = client.post("https://api.osv.dev/v1/query",
-                               json={"package": {"ecosystem": "Maven", "name": dependency["package"]},
+                               json={"package": {"ecosystem": dependency["ecosystem"], "name": dependency["package"]},
                                      "version": dependency["version"]})
         response.raise_for_status()
         if len(response.content) > 2 * 1024 * 1024:
@@ -192,7 +136,21 @@ def sca(
     snapshot: dict[str, Any] | None = None,
     query: Callable[[dict[str, Any], float], dict[str, Any]] = osv_query,
 ) -> list[dict[str, Any]]:
-    findings = []
+    findings: list[dict[str, Any]] = []
+    try:
+        for finding in _sca(dependencies, runtime, snapshot, query):
+            findings.append(finding)
+    except (Stop, ToolFailure) as exc:
+        raise PartialResults(str(exc), findings) from None
+    return findings
+
+
+def _sca(
+    dependencies: list[dict[str, Any]], runtime: Runtime,
+    snapshot: dict[str, Any] | None,
+    query: Callable[[dict[str, Any], float], dict[str, Any]],
+) -> Iterator[dict[str, Any]]:
+    prepared_snapshot = snapshot or {"advisories": []}
     for dep in dependencies:
         if dep["status"] != "RESOLVED":
             continue
@@ -203,28 +161,34 @@ def sca(
                 and any(row["package"]["ecosystem"] == dep["ecosystem"]
                         and row["package"]["name"] == dep["package"]
                         for row in item["affected"])
-                for item in snapshot["advisories"])
+                for item in prepared_snapshot["advisories"])
             has_test_data = any(item["id"].startswith("TEST-ADV-")
-                                for item in snapshot["advisories"])
+                                for item in prepared_snapshot["advisories"])
             tool = ("advisory.mock_lookup" if has_test_data and not official_package
                     else "osv.snapshot_lookup")
             hits = runtime.call(tool, lambda: snapshot_lookup(dep, snapshot), stage="S05")
         else:
-            raw = runtime.retry("osv.query", lambda: query(dep, min(10, runtime.remaining())),
-                                stage="S05")
+            try:
+                raw = runtime.retry("osv.query", lambda: query(dep, min(10, runtime.remaining())),
+                                    stage="S05")
+            except ToolFailure:
+                # 앞서 조회된 패키지의 유효한 결과를 보존한다.
+                dep["lookup_status"] = "ERROR"
+                continue
             hits = [{"id": v["id"], "evidence": v["id"]} for v in raw.get("vulns", [])]
+        dep["lookup_status"] = "COMPLETED"
         for hit in hits:
-            identity = hashlib.sha256(f"{dep['package']}:{dep['version']}:{hit['id']}".encode()).hexdigest()[:20]
-            findings.append({"id": identity, "kind": "SCA", "package": dep["package"],
+            identity = hashlib.sha256(f"{dep['ecosystem']}:{dep['package']}:{dep['version']}:{hit['id']}:{dep['file']}".encode()).hexdigest()[:20]
+            finding = {"id": identity, "kind": "SCA", "package": dep["package"],
+                             "ecosystem": dep["ecosystem"],
                              "version": dep["version"], "advisory_ids": [hit["id"]],
                              "file": dep["file"], "review_status": "ADVISORY_MATCH",
-                             "evidence_refs": [hit["evidence"]]})
-    return findings
+                             "evidence_refs": [hit["evidence"]]}
+            for key in ("start_line", "end_line"):
+                if key in dep:
+                    finding[key] = dep[key]
+            yield finding
 
 
 def image_available() -> bool:
-    try:
-        return subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True,
-                              timeout=5, check=False).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
+    return has_image(IMAGE)

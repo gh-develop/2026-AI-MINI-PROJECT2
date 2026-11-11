@@ -5,7 +5,8 @@ import sys
 checks = [
     ([sys.executable, "-m", "pytest"], "."),
     ([sys.executable, "-m", "ruff", "check", "backend/app", "backend/tests", "evaluation",
-      "scripts/check_project.py", "scripts/run_evaluation.py", "scripts/smoke_api.py", "demo/record.py", "demo/render.py", "demo/compare.py", "scripts/check_notebook.py"], "."),
+      "notebooks/local_demo.ipynb", "scripts/check_project.py", "scripts/smoke_api.py",
+      "scripts/check_notebook.py"], "."),
     ([sys.executable, "-m", "mypy"], "backend"),
 ]
 failed = False

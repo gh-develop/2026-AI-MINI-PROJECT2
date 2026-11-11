@@ -43,7 +43,7 @@ def source_context(root: Path, finding: dict[str, Any], *, origin: str = "scan_s
     content = raw.decode("utf-8", errors="replace")
     lines = content.splitlines()
     start, end = finding.get("start_line"), finding.get("end_line")
-    if finding.get("kind") == "SCA":
+    if finding.get("kind") == "SCA" and finding.get("ecosystem", "Maven") == "Maven":
         location = dependency_lines(content, str(finding.get("package", "")))
         start, end = location if location else (None, None)
     if not isinstance(start, int) or isinstance(start, bool) or not 1 <= start <= len(lines):

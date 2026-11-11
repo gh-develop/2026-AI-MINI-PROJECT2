@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react'
-import { api, text, type Project, type Report, type Row } from './api'
-import { Empty, Icon, Modal } from './ui'
+import { useState } from 'react'
+import { text, type Project, type Report, type Row } from './api'
+import { Empty, Icon, Status } from './ui'
 import { findingHelp, remediationLabels, reviewStatus } from './findingHelp'
 import SourceExcerpt from './SourceExcerpt'
 
@@ -281,65 +281,11 @@ export function Findings({
     </div>
   )
 }
-export function ReportDetails({
-  report,
-  scanId,
-  onError,
-}: {
-  report: Report
-  scanId: string
-  onError: (message: string) => void
-}) {
-  const [approval, setApproval] = useState<{
-    ticket: string
-    sha256: string
-    preview: Report
-  } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const close = useCallback(() => setApproval(null), [])
-  async function decide(approved: boolean) {
-    if (!approval) return
-    setBusy(true)
-    try {
-      const response = await fetch('/api/v1/scans/' + scanId + '/export', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ticket: approval.ticket, sha256: approval.sha256, approved }),
-      })
-      if (!response.ok) {
-        onError('내보내기 승인이 만료되었습니다. 다시 요청해 주세요.')
-        setApproval(null)
-        return
-      }
-      if (approved) {
-        const url = URL.createObjectURL(await response.blob())
-        const link = document.createElement('a')
-        link.href = url
-        link.download = 'patchlens-report.json'
-        link.click()
-        URL.revokeObjectURL(url)
-      }
-      setApproval(null)
-    } catch (cause) {
-      onError((cause as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+export function ReportDetails({ report }: { report: Report }) {
   return (
     <div className="panel report-details">
       <div className="panel-heading">
         <h2>검사 실행 정보</h2>
-        <button
-          onClick={() => {
-            void api<NonNullable<typeof approval>>('/scans/' + scanId + '/export-request', {})
-              .then(setApproval)
-              .catch((cause) => onError(cause.message))
-          }}
-        >
-          <Icon name="upload" size={14} />
-          보고서 내보내기
-        </button>
       </div>
       <div className="usage-grid">
         <div>
@@ -364,33 +310,40 @@ export function ReportDetails({
           </strong>
         </div>
       </div>
+      {report.coverage && (
+        <div className="panel-body">
+          <p>발견된 언어: {report.project_profile?.language_hints.join(' · ') || '언어 미확인'}</p>
+          <p>코드 검사: <Status value={report.coverage.run_semgrep} /> · 의존성 검사: <Status value={report.coverage.run_osv_scanner} /></p>
+          {!!report.project_profile?.unsupported_sast_files.length && (
+            <p>검사 미지원 소스: {report.project_profile.unsupported_sast_files.join(' · ')}</p>
+          )}
+          {!!report.project_profile?.unsupported_dependency_files.length && (
+            <p>검사 미지원 의존성 파일: {report.project_profile.unsupported_dependency_files.join(' · ')}</p>
+          )}
+        </div>
+      )}
+      {!!report.scanner_runs?.length && (
+        <details>
+          <summary>사용한 검사 도구 · 규칙 · 공지 데이터</summary>
+          {report.scanner_runs.map((run, index) => (
+            <div key={index} className="panel-body">
+              <p><strong>{run.tool}</strong> · <Status value={run.status} /></p>
+              {run.rule_sets && <p>규칙 묶음: {run.rule_sets.join(' · ')} · {run.rule_count}개 규칙</p>}
+              {run.rules_sha256 && <p className="muted">규칙 SHA-256: {run.rules_sha256}</p>}
+              {run.scanned_files && <p>도구가 확인한 파일: {run.scanned_files.length}개</p>}
+              {run.package_count != null && <p>확인한 패키지: {run.package_count}개 · {run.offline ? '오프라인 공지 대조' : '도구 결과'}</p>}
+              {run.databases && Object.entries(run.databases).map(([name, db]) => (
+                <p key={name} className="muted">{name} 공지 데이터: {db.downloaded_at ?? db.snapshot_id ?? '시점 미확인'}</p>
+              ))}
+            </div>
+          ))}
+        </details>
+      )}
       <details>
         <summary>에이전트 실행 기록 · TRACE</summary>
         <p className="muted">종료 사유: {report.stop_reason}</p>
         <pre>{JSON.stringify(report.trace, null, 2)}</pre>
       </details>
-      {approval && (
-        <Modal title="보고서 내보내기" onClose={close}>
-          <div className="modal-body">
-            <p>
-              검사 결과와 소스 코드 발췌·실행 기록을 JSON 파일로 다운로드합니다. 내용을 확인한 후
-              승인해 주세요.
-            </p>
-            <details>
-              <summary>내보낼 내용 미리보기</summary>
-              <pre>{JSON.stringify(approval.preview, null, 2)}</pre>
-            </details>
-          </div>
-          <div className="modal-footer">
-            <button disabled={busy} onClick={() => void decide(false)}>
-              거절
-            </button>
-            <button className="primary" disabled={busy} onClick={() => void decide(true)}>
-              승인하고 다운로드
-            </button>
-          </div>
-        </Modal>
-      )}
     </div>
   )
 }

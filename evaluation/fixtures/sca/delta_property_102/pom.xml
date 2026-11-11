@@ -1,3 +1,0 @@
-<project><modelVersion>4.0.0</modelVersion><groupId>demo</groupId><artifactId>fixture</artifactId><version>1.0.0</version>
-<properties><dep.version>1.0.2</dep.version></properties>
-<dependencies><dependency><groupId>org.vulnguard.fixture</groupId><artifactId>delta</artifactId><version>${dep.version}</version></dependency></dependencies></project>

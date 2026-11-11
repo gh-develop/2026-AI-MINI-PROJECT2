@@ -1,6 +1,6 @@
 PYTHON ?= python
 
-.PHONY: test lint typecheck golden-validate golden-list eval eval-report
+.PHONY: test lint typecheck dataset-build dataset-validate dataset-list
 test:
 	$(PYTHON) -m pytest
 	cd frontend && npm test
@@ -10,11 +10,9 @@ lint:
 typecheck:
 	cd backend && $(PYTHON) -m mypy
 	cd frontend && npm run typecheck
-golden-validate:
-	$(PYTHON) -m evaluation.cli golden-validate
-golden-list:
-	$(PYTHON) -m evaluation.cli golden-list
-eval:
-	$(PYTHON) -m evaluation.cli run $(if $(TASK),--task $(TASK)) $(if $(SUITE),--suite $(SUITE)) --output evaluation/results/run.json
-eval-report:
-	$(PYTHON) -m evaluation.cli report --output evaluation/results/report.json
+dataset-build:
+	$(PYTHON) -m evaluation.cli build
+dataset-validate:
+	$(PYTHON) -m evaluation.cli validate
+dataset-list:
+	$(PYTHON) -m evaluation.cli list
